@@ -1,0 +1,5 @@
+# 本地工作目录 / 临时文件（不提交）
+.dsh-vision-router/
+.workbuddy/
+ui.xml
+/*.png

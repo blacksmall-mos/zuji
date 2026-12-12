@@ -1,0 +1,711 @@
+import 'dart:convert';
+
+import 'package:flutter/foundation.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+
+import '../data/seed.dart';
+import '../models/models.dart';
+import '../sync/sync_models.dart';
+import '../utils/image_store.dart';
+
+/// 全局可变状态：封面颜色 + 印章 + 明信片。
+///
+/// 数据用 shared_preferences（JSON）持久化，重启不丢；云同步见 [SyncService]。
+class AppState extends ChangeNotifier {
+  AppState() {
+    _coverColor = Seed.coverColors.first;
+    _stamps = List.of(Seed.stamps);
+    _memories = List.of(Seed.memories);
+    _wishlist = List.of(Seed.wishlist);
+    _collections = List.of(Seed.themeCollections);
+  }
+
+  static const _kStamps = 'zuji.stamps';
+  static const _kMemories = 'zuji.memories';
+  static const _kCoverColor = 'zuji.coverColor';
+  static const _kCoverImage = 'zuji.coverImage';
+  static const _kCoverUpdatedAt = 'zuji.coverUpdatedAt';
+  static const _kLastSyncAt = 'zuji.lastSyncAt';
+  static const _kDeviceId = 'zuji.deviceId';
+  static const _kDrafts = 'zuji.drafts';
+  static const _kWishlist = 'zuji.wishlist';
+  static const _kCollections = 'zuji.collections';
+  static const _kName = 'zuji.name';
+  static const _kSignature = 'zuji.signature';
+  static const _kAvatar = 'zuji.avatar';
+  static const _kServerUrl = 'zuji.serverUrl';
+
+  late CoverColor _coverColor;
+  late List<Stamp> _stamps;
+  late List<Memory> _memories;
+  late List<WishItem> _wishlist;
+  late List<ThemeCollection> _collections;
+  String _name = '旅行者';
+  String _signature = '';
+  String? _avatarPath;
+  String _serverUrl = '';
+  String? _coverImagePath;
+  int _coverUpdatedAtMs = 0;
+  int? _lastSyncAtMs;
+  String _deviceId = '';
+
+  CoverColor get coverColor => _coverColor;
+  List<Stamp> get stamps => List.unmodifiable(_stamps);
+  List<Memory> get memories => List.unmodifiable(_memories);
+  List<WishItem> get wishlist => List.unmodifiable(_wishlist);
+  List<ThemeCollection> get collections => List.unmodifiable(_collections);
+
+  /// 用户昵称。
+  String get name => _name;
+
+  /// 个性签名。
+  String get signature => _signature;
+
+  /// 自定义头像路径（无则用默认「足」字头像）。
+  String? get avatarPath => _avatarPath;
+
+  /// 云同步服务器地址（如 http://1.2.3.4:8080，空则未配置）。
+  String get serverUrl => _serverUrl;
+
+  /// 已打卡的城市集合（心愿单「去过」标记用）。
+  Set<String> get visitedCities => _stamps.map((s) => s.city).toSet();
+
+  /// 自定义封面图路径（无则用纯色封面）。
+  String? get coverImagePath => _coverImagePath;
+
+  /// 上次成功同步时间（epoch 毫秒；null = 从未同步）。
+  int? get lastSyncAtMs => _lastSyncAtMs;
+
+  /// 本设备稳定 ID（云同步去重用）。
+  String get deviceId => _deviceId;
+
+  /// 已集城市数（= 章数）。
+  int get cityCount => _stamps.length;
+
+  /// 已点亮省份（按盖章时间倒序去重）。
+  List<String> get provinces {
+    final seen = <String>[];
+    for (final s in _stamps.reversed) {
+      final name = Seed.provinceOf[s.city];
+      if (name != null && !seen.contains(name)) seen.add(name);
+    }
+    return seen;
+  }
+
+  int get provinceCount => provinces.length;
+
+  /// 「沿海线」主题徽章是否已点亮（集满 coastalAt 城）。
+  bool get coastal => cityCount >= Seed.coastalAt;
+
+  int get badgeCount => Seed.baseBadges + (coastal ? 1 : 0);
+
+  int get coastalLeft => (Seed.coastalAt - cityCount).clamp(0, Seed.coastalAt);
+
+  String get coastalHint => coastal
+      ? '「${Seed.coastalTitle}」徽章已收入护照'
+      : '再集 $coastalLeft 城，解锁「${Seed.coastalTitle}」主题徽章';
+
+  double get progress => (cityCount / Seed.goalCities).clamp(0.0, 1.0);
+
+  /// 那年今日：往年同月同日盖的章（新→旧）。
+  List<Stamp> get onThisDay {
+    final now = DateTime.now();
+    final list = _stamps
+        .where(
+          (s) =>
+              s.year < now.year && s.month == now.month && s.day == now.day,
+        )
+        .toList()
+      ..sort((a, b) => b.updatedAtMs.compareTo(a.updatedAtMs));
+    return list;
+  }
+
+  /// 按年份分组的章（年份新→旧，组内保持原顺序）。
+  List<MapEntry<int, List<Stamp>>> get yearGroups {
+    final map = <int, List<Stamp>>{};
+    for (final s in _stamps) {
+      map.putIfAbsent(s.year, () => []).add(s);
+    }
+    final years = map.keys.toList()..sort((a, b) => b.compareTo(a));
+    return [for (final y in years) MapEntry(y, map[y]!)];
+  }
+
+  /// 按「这一趟」分组的明信片（最新一趟在前，组内保持原顺序）。
+  List<MapEntry<String, List<Memory>>> get tripGroups {
+    final order = <String>[];
+    final map = <String, List<Memory>>{};
+    for (final m in _memories) {
+      final key = m.trip.trim().isEmpty ? _cityOf(m) : m.trip.trim();
+      if (!map.containsKey(key)) {
+        order.add(key);
+        map[key] = [];
+      }
+      map[key]!.add(m);
+    }
+    return [for (final k in order) MapEntry(k, map[k]!)];
+  }
+
+  /// 从明信片标题取城市（"杭州 · xxx" → "杭州"）。
+  String _cityOf(Memory m) {
+    final idx = m.title.indexOf(' · ');
+    return idx >= 0 ? m.title.substring(0, idx) : m.title;
+  }
+
+  /// 从本地存储恢复持久化数据；首次启动无数据（或数据损坏）时保留种子数据。
+  Future<void> restore() async {
+    final sp = await SharedPreferences.getInstance();
+    try {
+      _deviceId = sp.getString(_kDeviceId) ?? genSyncId();
+      if (sp.getString(_kDeviceId) == null) {
+        await sp.setString(_kDeviceId, _deviceId);
+      }
+
+      final stampsRaw = sp.getString(_kStamps);
+      if (stampsRaw != null) {
+        _stamps = (jsonDecode(stampsRaw) as List)
+            .cast<Map<String, dynamic>>()
+            .map(Stamp.fromJson)
+            .toList();
+      }
+
+      final memoriesRaw = sp.getString(_kMemories);
+      if (memoriesRaw != null) {
+        _memories = (jsonDecode(memoriesRaw) as List)
+            .cast<Map<String, dynamic>>()
+            .map(Memory.fromJson)
+            .toList();
+      }
+
+      final wishRaw = sp.getString(_kWishlist);
+      if (wishRaw != null) {
+        _wishlist = (jsonDecode(wishRaw) as List)
+            .cast<Map<String, dynamic>>()
+            .map(WishItem.fromJson)
+            .toList();
+      }
+
+      final colRaw = sp.getString(_kCollections);
+      if (colRaw != null) {
+        _collections = (jsonDecode(colRaw) as List)
+            .cast<Map<String, dynamic>>()
+            .map(ThemeCollection.fromJson)
+            .toList();
+      }
+
+      _name = sp.getString(_kName) ?? '旅行者';
+      _signature = sp.getString(_kSignature) ?? '';
+      _avatarPath = sp.getString(_kAvatar);
+      _serverUrl = sp.getString(_kServerUrl) ?? '';
+
+      final coverId = sp.getString(_kCoverColor);
+      if (coverId != null) {
+        _coverColor = Seed.coverColors.firstWhere(
+          (c) => c.id == coverId,
+          orElse: () => Seed.coverColors.first,
+        );
+      }
+
+      _coverImagePath = sp.getString(_kCoverImage);
+      _coverUpdatedAtMs = sp.getInt(_kCoverUpdatedAt) ?? 0;
+      _lastSyncAtMs = sp.getInt(_kLastSyncAt);
+    } catch (_) {
+      // 数据损坏时回退到构造函数里的种子数据，不影响启动。
+    }
+    notifyListeners();
+  }
+
+  Future<void> setCoverColor(CoverColor color) async {
+    if (color.id == _coverColor.id && _coverImagePath == null) return;
+    _coverColor = color;
+    _coverImagePath = null; // 选纯色时清除自定义封面图
+    _coverUpdatedAtMs = DateTime.now().millisecondsSinceEpoch;
+    notifyListeners();
+    final sp = await SharedPreferences.getInstance();
+    await Future.wait([
+      sp.setString(_kCoverColor, color.id),
+      sp.remove(_kCoverImage),
+      sp.setInt(_kCoverUpdatedAt, _coverUpdatedAtMs),
+    ]);
+  }
+
+  Future<void> setCoverImage(String? path) async {
+    if (path == _coverImagePath) return;
+    _coverImagePath = path;
+    _coverUpdatedAtMs = DateTime.now().millisecondsSinceEpoch;
+    notifyListeners();
+    final sp = await SharedPreferences.getInstance();
+    await Future.wait([
+      if (path == null)
+        sp.remove(_kCoverImage)
+      else
+        sp.setString(_kCoverImage, path),
+      sp.setInt(_kCoverUpdatedAt, _coverUpdatedAtMs),
+    ]);
+  }
+
+  /// 打卡：新增一枚印章 + 一张明信片，插到最前，并持久化。
+  Future<void> addCheckin({
+    required String city,
+    required StampMark mark,
+    required String note,
+    List<MediaItem> media = const [],
+    double? lat,
+    double? lng,
+    String trip = '',
+    String? customMarkPath,
+    int? customColor,
+  }) async {
+    final now = DateTime.now();
+    final rot = -12 + (now.microsecondsSinceEpoch % 2400) / 100;
+    final items = media.where((e) => e.path.isNotEmpty).toList();
+    final mediaLabel = mediaCountLabel(items);
+    final checkinId = genSyncId();
+    final tripName = trip.trim().isEmpty ? city : trip.trim();
+    _stamps = [
+      Stamp(
+        id: genSyncId(),
+        updatedAtMs: now.millisecondsSinceEpoch,
+        city: city,
+        year: now.year,
+        month: now.month,
+        day: now.day,
+        mark: mark,
+        rot: rot,
+        note: note,
+        lat: lat,
+        lng: lng,
+        trip: tripName,
+        checkinId: checkinId,
+        customMarkPath: customMarkPath,
+        customColor: customColor,
+      ),
+      ..._stamps,
+    ];
+    _memories = [
+      Memory(
+        id: genSyncId(),
+        updatedAtMs: now.millisecondsSinceEpoch,
+        title: '$city · 刚刚到过',
+        tag: '新鲜打卡',
+        meta: '${now.year} 年 ${now.month} 月 · $mediaLabel',
+        note: note,
+        icon: MemoryIcon.values[now.millisecondsSinceEpoch % 3],
+        media: items,
+        trip: tripName,
+        checkinId: checkinId,
+      ),
+      ..._memories,
+    ];
+    notifyListeners();
+    final sp = await SharedPreferences.getInstance();
+    await Future.wait([
+      sp.setString(
+        _kStamps,
+        jsonEncode(_stamps.map((e) => e.toJson()).toList()),
+      ),
+      sp.setString(
+        _kMemories,
+        jsonEncode(_memories.map((e) => e.toJson()).toList()),
+      ),
+    ]);
+  }
+
+  /// 更新一枚印章（按 id 覆盖，改城市/备注/这一趟）。
+  Future<void> updateStamp(Stamp updated) async {
+    final now = DateTime.now().millisecondsSinceEpoch;
+    final tripName =
+        updated.trip.trim().isEmpty ? updated.city : updated.trip.trim();
+    _stamps = [
+      for (final s in _stamps)
+        s.id == updated.id
+            ? Stamp(
+                id: s.id,
+                updatedAtMs: now,
+                city: updated.city,
+                year: s.year,
+                month: s.month,
+                day: s.day,
+                mark: s.mark,
+                rot: s.rot,
+                note: updated.note,
+                lat: s.lat,
+                lng: s.lng,
+                trip: tripName,
+                checkinId: s.checkinId,
+                customMarkPath: s.customMarkPath,
+                customColor: s.customColor,
+              )
+            : s,
+    ];
+    notifyListeners();
+    await _persistStamps();
+  }
+
+  /// 删除一枚印章（整条删掉：连同同一次打卡的明信片）。
+  Future<void> deleteStamp(String id) async {
+    final idx = _stamps.indexWhere((s) => s.id == id);
+    if (idx < 0) return;
+    final checkinId = _stamps[idx].checkinId;
+    _stamps = _stamps.where((s) => s.id != id).toList();
+    if (checkinId.isNotEmpty) {
+      _memories = _memories.where((m) => m.checkinId != checkinId).toList();
+    }
+    notifyListeners();
+    final sp = await SharedPreferences.getInstance();
+    await Future.wait([
+      sp.setString(
+        _kStamps,
+        jsonEncode(_stamps.map((e) => e.toJson()).toList()),
+      ),
+      sp.setString(
+        _kMemories,
+        jsonEncode(_memories.map((e) => e.toJson()).toList()),
+      ),
+    ]);
+  }
+
+  /// 更新一张明信片（按 id 覆盖，改标题/备注/媒体/这一趟）。
+  Future<void> updateMemory(Memory updated) async {
+    final now = DateTime.now().millisecondsSinceEpoch;
+    _memories = [
+      for (final m in _memories)
+        m.id == updated.id
+            ? Memory(
+                id: m.id,
+                updatedAtMs: now,
+                title: updated.title,
+                tag: m.tag,
+                meta: m.meta,
+                note: updated.note,
+                icon: m.icon,
+                media: updated.media,
+                trip:
+                    updated.trip.trim().isEmpty ? m.trip : updated.trip.trim(),
+                checkinId: m.checkinId,
+              )
+            : m,
+    ];
+    notifyListeners();
+    await _persistMemories();
+  }
+
+  /// 删除一张明信片（整条删掉：连同同一次打卡的印章）。
+  Future<void> deleteMemory(String id) async {
+    final idx = _memories.indexWhere((m) => m.id == id);
+    if (idx < 0) return;
+    final checkinId = _memories[idx].checkinId;
+    _memories = _memories.where((m) => m.id != id).toList();
+    if (checkinId.isNotEmpty) {
+      _stamps = _stamps.where((s) => s.checkinId != checkinId).toList();
+    }
+    notifyListeners();
+    final sp = await SharedPreferences.getInstance();
+    await Future.wait([
+      sp.setString(
+        _kMemories,
+        jsonEncode(_memories.map((e) => e.toJson()).toList()),
+      ),
+      sp.setString(
+        _kStamps,
+        jsonEncode(_stamps.map((e) => e.toJson()).toList()),
+      ),
+    ]);
+  }
+
+  Future<void> _persistStamps() async {
+    final sp = await SharedPreferences.getInstance();
+    await sp.setString(
+      _kStamps,
+      jsonEncode(_stamps.map((e) => e.toJson()).toList()),
+    );
+  }
+
+  Future<void> _persistMemories() async {
+    final sp = await SharedPreferences.getInstance();
+    await sp.setString(
+      _kMemories,
+      jsonEncode(_memories.map((e) => e.toJson()).toList()),
+    );
+  }
+
+  /// 导出当前状态为同步快照（= 上传给服务端的 payload）。
+  SyncSnapshot toSnapshot() => SyncSnapshot(
+        deviceId: _deviceId,
+        exportedAt: DateTime.now().millisecondsSinceEpoch,
+        stamps: _stamps,
+        memories: _memories,
+        coverColorId: _coverColor.id,
+        coverImagePath: _coverImagePath,
+        coverUpdatedAtMs: _coverUpdatedAtMs,
+      );
+
+  /// 用合并后的快照覆盖本地状态并持久化。
+  Future<void> applySnapshot(SyncSnapshot s) async {
+    _stamps = List.of(s.stamps);
+    _memories = List.of(s.memories);
+    _coverColor = Seed.coverColors.firstWhere(
+      (c) => c.id == s.coverColorId,
+      orElse: () => Seed.coverColors.first,
+    );
+    _coverImagePath = s.coverImagePath;
+    _coverUpdatedAtMs = s.coverUpdatedAtMs;
+    notifyListeners();
+    final sp = await SharedPreferences.getInstance();
+    await Future.wait([
+      sp.setString(
+        _kStamps,
+        jsonEncode(_stamps.map((e) => e.toJson()).toList()),
+      ),
+      sp.setString(
+        _kMemories,
+        jsonEncode(_memories.map((e) => e.toJson()).toList()),
+      ),
+      sp.setString(_kCoverColor, _coverColor.id),
+      if (_coverImagePath == null)
+        sp.remove(_kCoverImage)
+      else
+        sp.setString(_kCoverImage, _coverImagePath!),
+      sp.setInt(_kCoverUpdatedAt, _coverUpdatedAtMs),
+    ]);
+  }
+
+  /// 记录一次成功同步的时间戳。
+  Future<void> markSynced(int tsMs) async {
+    _lastSyncAtMs = tsMs;
+    notifyListeners();
+    final sp = await SharedPreferences.getInstance();
+    await sp.setInt(_kLastSyncAt, tsMs);
+  }
+
+  /// 整本备份：导出所有可持久化数据（媒体路径保持原样，由备份服务负责打包）。
+  Map<String, dynamic> exportBundle() => {
+        'stamps': _stamps.map((e) => e.toJson()).toList(),
+        'memories': _memories.map((e) => e.toJson()).toList(),
+        'coverColorId': _coverColor.id,
+        'coverImagePath': _coverImagePath,
+        'name': _name,
+        'signature': _signature,
+        'avatarPath': _avatarPath,
+        'wishlist': _wishlist.map((e) => e.toJson()).toList(),
+        'collections': _collections.map((e) => e.toJson()).toList(),
+      };
+
+  /// 整本恢复：用备份覆盖全部状态并持久化（媒体路径应已由备份服务改写到本机）。
+  Future<void> importBundle(Map<String, dynamic> b) async {
+    _stamps = ((b['stamps'] as List?) ?? const [])
+        .whereType<Map>()
+        .map((e) => Stamp.fromJson(Map<String, dynamic>.from(e)))
+        .toList();
+    _memories = ((b['memories'] as List?) ?? const [])
+        .whereType<Map>()
+        .map((e) => Memory.fromJson(Map<String, dynamic>.from(e)))
+        .toList();
+    final cid = (b['coverColorId'] as String?) ?? '';
+    _coverColor = Seed.coverColors.firstWhere(
+      (c) => c.id == cid,
+      orElse: () => Seed.coverColors.first,
+    );
+    _coverImagePath = b['coverImagePath'] as String?;
+    _name = (b['name'] as String?) ?? '旅行者';
+    _signature = (b['signature'] as String?) ?? '';
+    _avatarPath = b['avatarPath'] as String?;
+    _wishlist = ((b['wishlist'] as List?) ?? const [])
+        .whereType<Map>()
+        .map((e) => WishItem.fromJson(Map<String, dynamic>.from(e)))
+        .toList();
+    _collections = ((b['collections'] as List?) ?? const [])
+        .whereType<Map>()
+        .map((e) => ThemeCollection.fromJson(Map<String, dynamic>.from(e)))
+        .toList();
+    notifyListeners();
+    final sp = await SharedPreferences.getInstance();
+    await Future.wait([
+      sp.setString(
+          _kStamps, jsonEncode(_stamps.map((e) => e.toJson()).toList())),
+      sp.setString(
+          _kMemories, jsonEncode(_memories.map((e) => e.toJson()).toList())),
+      sp.setString(_kCoverColor, _coverColor.id),
+      sp.setString(_kName, _name),
+      sp.setString(_kSignature, _signature),
+      sp.setString(
+          _kWishlist, jsonEncode(_wishlist.map((e) => e.toJson()).toList())),
+      sp.setString(_kCollections,
+          jsonEncode(_collections.map((e) => e.toJson()).toList())),
+    ]);
+    if (_coverImagePath == null) {
+      await sp.remove(_kCoverImage);
+    } else {
+      await sp.setString(_kCoverImage, _coverImagePath!);
+    }
+    if (_avatarPath == null) {
+      await sp.remove(_kAvatar);
+    } else {
+      await sp.setString(_kAvatar, _avatarPath!);
+    }
+  }
+
+  /// 保存/更新一条草稿（按 id 做 upsert；无 id 时生成新 id，插入最前）。
+  /// 返回该草稿的 id，供调用方记住「正在编辑哪条」。
+  Future<String> saveDraft(CheckinDraft draft) async {
+    final sp = await SharedPreferences.getInstance();
+    final list = _loadDraftsRaw(sp);
+    final id = draft.id.isEmpty ? genSyncId() : draft.id;
+    final updated = CheckinDraft(
+      id: id,
+      savedAtMs: draft.savedAtMs > 0
+          ? draft.savedAtMs
+          : DateTime.now().millisecondsSinceEpoch,
+      loc: draft.loc,
+      note: draft.note,
+      mark: draft.mark,
+      lat: draft.lat,
+      lng: draft.lng,
+      trip: draft.trip,
+      media: draft.media,
+      customMarkPath: draft.customMarkPath,
+      customColor: draft.customColor,
+    );
+    final idx = list.indexWhere((e) => e.id == id);
+    if (idx >= 0) {
+      list[idx] = updated;
+    } else {
+      list.insert(0, updated);
+    }
+    await sp.setString(
+      _kDrafts,
+      jsonEncode(list.map((e) => e.toJson()).toList()),
+    );
+    return id;
+  }
+
+  /// 读取全部草稿（新→旧）。
+  Future<List<CheckinDraft>> loadDrafts() async {
+    final sp = await SharedPreferences.getInstance();
+    return _loadDraftsRaw(sp);
+  }
+
+  /// 删除一条草稿。
+  Future<void> deleteDraft(String id) async {
+    final sp = await SharedPreferences.getInstance();
+    final list = _loadDraftsRaw(sp)..removeWhere((e) => e.id == id);
+    await sp.setString(
+      _kDrafts,
+      jsonEncode(list.map((e) => e.toJson()).toList()),
+    );
+  }
+
+  List<CheckinDraft> _loadDraftsRaw(SharedPreferences sp) {
+    final raw = sp.getString(_kDrafts);
+    if (raw == null) return [];
+    try {
+      final arr = jsonDecode(raw) as List;
+      return arr
+          .whereType<Map>()
+          .map((e) => CheckinDraft.fromJson(Map<String, dynamic>.from(e)))
+          .toList();
+    } catch (_) {
+      return [];
+    }
+  }
+
+  /// 新增心愿单条目（插到最前）。
+  Future<void> addWishItem(WishItem item) async {
+    final w = item.id.isEmpty
+        ? WishItem(
+            id: genSyncId(),
+            title: item.title,
+            tag: item.tag,
+            desc: item.desc,
+            updatedAtMs: DateTime.now().millisecondsSinceEpoch,
+          )
+        : item;
+    _wishlist = [w, ..._wishlist];
+    notifyListeners();
+    await _persistWishlist();
+  }
+
+  /// 删除一条心愿。
+  Future<void> deleteWishItem(String id) async {
+    _wishlist = _wishlist.where((e) => e.id != id).toList();
+    notifyListeners();
+    await _persistWishlist();
+  }
+
+  /// 新增主题清单（插到最前）。
+  Future<void> addCollection(ThemeCollection c) async {
+    final col = c.id.isEmpty
+        ? ThemeCollection(
+            id: genSyncId(),
+            title: c.title,
+            desc: c.desc,
+            places: c.places,
+            updatedAtMs: DateTime.now().millisecondsSinceEpoch,
+          )
+        : c;
+    _collections = [col, ..._collections];
+    notifyListeners();
+    await _persistCollections();
+  }
+
+  /// 删除一个主题清单。
+  Future<void> deleteCollection(String id) async {
+    _collections = _collections.where((e) => e.id != id).toList();
+    notifyListeners();
+    await _persistCollections();
+  }
+
+  /// 更新昵称 + 个签。
+  Future<void> updateProfile({
+    required String name,
+    required String signature,
+  }) async {
+    _name = name.trim().isEmpty ? '旅行者' : name.trim();
+    _signature = signature.trim();
+    notifyListeners();
+    final sp = await SharedPreferences.getInstance();
+    await Future.wait([
+      sp.setString(_kName, _name),
+      sp.setString(_kSignature, _signature),
+    ]);
+  }
+
+  /// 更新头像（传 null 恢复默认）。
+  Future<void> setAvatar(String? path) async {
+    _avatarPath = path;
+    notifyListeners();
+    final sp = await SharedPreferences.getInstance();
+    if (path == null) {
+      await sp.remove(_kAvatar);
+    } else {
+      await sp.setString(_kAvatar, path);
+    }
+  }
+
+  /// 更新云同步服务器地址（空则清除）。
+  Future<void> setServerUrl(String url) async {
+    _serverUrl = url.trim();
+    notifyListeners();
+    final sp = await SharedPreferences.getInstance();
+    if (_serverUrl.isEmpty) {
+      await sp.remove(_kServerUrl);
+    } else {
+      await sp.setString(_kServerUrl, _serverUrl);
+    }
+  }
+
+  Future<void> _persistWishlist() async {
+    final sp = await SharedPreferences.getInstance();
+    await sp.setString(
+      _kWishlist,
+      jsonEncode(_wishlist.map((e) => e.toJson()).toList()),
+    );
+  }
+
+  Future<void> _persistCollections() async {
+    final sp = await SharedPreferences.getInstance();
+    await sp.setString(
+      _kCollections,
+      jsonEncode(_collections.map((e) => e.toJson()).toList()),
+    );
+  }
+}

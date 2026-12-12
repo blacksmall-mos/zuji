@@ -1,0 +1,516 @@
+import 'dart:io';
+import 'dart:ui';
+
+import 'package:flutter/material.dart';
+
+import '../data/seed.dart';
+import '../models/models.dart';
+import '../state/app_state.dart';
+import '../theme/colors.dart';
+import '../utils/image_store.dart';
+import '../widgets/detail_sheet.dart';
+import '../widgets/edit_sheet.dart';
+import '../widgets/empty_state.dart';
+import '../widgets/glass.dart';
+import '../widgets/photo_gallery.dart';
+import '../widgets/postcard_art.dart';
+
+/// 回忆页：明信片墙。
+class MemoryScreen extends StatelessWidget {
+  const MemoryScreen({super.key, required this.state});
+
+  final AppState state;
+
+  @override
+  Widget build(BuildContext context) {
+    final p = AppPalette.of(context);
+    return SafeArea(
+      child: CustomScrollView(
+        slivers: [
+          SliverToBoxAdapter(
+            child: Padding(
+              padding: const EdgeInsets.fromLTRB(20, 18, 20, 12),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text('回忆', style: Theme.of(context).textTheme.displayLarge),
+                  const SizedBox(height: 4),
+                  Text('把每一段旅程，做成一张明信片。', style: TextStyle(color: p.ink2)),
+                ],
+              ),
+            ),
+          ),
+          if (state.onThisDay.isNotEmpty)
+            SliverToBoxAdapter(child: _onThisDayCard(context, p)),
+          if (state.memories.isEmpty)
+            const SliverToBoxAdapter(
+              child: EmptyState(
+                kind: EmptyKind.postcard,
+                title: '还没有明信片',
+                body: '点下方加号盖一枚章，这段路程会留在这里。',
+              ),
+            )
+          else
+            ..._tripSlivers(context, p),
+        ],
+      ),
+    );
+  }
+
+  void _openGallery(BuildContext context, Memory m, {int index = 0}) {
+    PhotoGalleryPage.open(
+      context,
+      items: m.media,
+      initialIndex: index,
+      title: m.title,
+    );
+  }
+
+  Widget _onThisDayCard(BuildContext context, AppPalette p) {
+    final items = state.onThisDay;
+    final now = DateTime.now();
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(20, 0, 20, 16),
+      child: GlassCard(
+        padding: const EdgeInsets.fromLTRB(16, 14, 16, 14),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Row(
+              children: [
+                Icon(Icons.celebration, color: p.warm, size: 18),
+                const SizedBox(width: 8),
+                Text('那年今日', style: Theme.of(context).textTheme.titleMedium),
+              ],
+            ),
+            const SizedBox(height: 10),
+            for (final s in items)
+              Padding(
+                padding: const EdgeInsets.only(bottom: 6),
+                child: Text(
+                  '${now.year - s.year} 年前的今天，你在「${s.city}」盖下了一枚章',
+                  style: TextStyle(color: p.ink2, fontSize: 13, height: 1.4),
+                ),
+              ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  List<Widget> _tripSlivers(BuildContext context, AppPalette p) {
+    final groups = state.tripGroups;
+    return [
+      for (final g in groups) ...[
+        SliverToBoxAdapter(
+          child: _tripHeader(context, p, g.key, g.value.length),
+        ),
+        SliverPadding(
+          padding: const EdgeInsets.fromLTRB(20, 0, 20, 4),
+          sliver: SliverList(
+            delegate: SliverChildBuilderDelegate(
+              (context, i) => Padding(
+                padding: const EdgeInsets.only(bottom: 16),
+                child: _postcard(context, p, g.value[i]),
+              ),
+              childCount: g.value.length,
+            ),
+          ),
+        ),
+      ],
+      const SliverToBoxAdapter(child: SizedBox(height: 112)),
+    ];
+  }
+
+  Widget _tripHeader(
+    BuildContext context,
+    AppPalette p,
+    String trip,
+    int count,
+  ) {
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(20, 16, 20, 10),
+      child: Row(
+        children: [
+          Container(
+            width: 4,
+            height: 18,
+            decoration: BoxDecoration(
+              color: p.warm,
+              borderRadius: BorderRadius.circular(2),
+            ),
+          ),
+          const SizedBox(width: 10),
+          Expanded(
+            child: Text(
+              trip,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: Theme.of(context).textTheme.titleLarge,
+            ),
+          ),
+          const SizedBox(width: 8),
+          Text('$count 张', style: TextStyle(color: p.ink3, fontSize: 13)),
+        ],
+      ),
+    );
+  }
+
+  Widget _postcard(BuildContext context, AppPalette p, Memory m) {
+    final grad = Seed.memoryGradients[m.icon]!;
+    final media = m.media;
+    return GlassCard(
+      padding: EdgeInsets.zero,
+      onTap: () => DetailSheet.show(
+        context,
+        title: m.title,
+        hero: _hero(p, m, grad),
+        tag: m.tag,
+        meta: m.meta,
+        note: m.note,
+        actionLabel: media.isEmpty
+            ? null
+            : '查看媒体（${mediaCountLabel(media)}）',
+        onAction: media.isEmpty
+            ? null
+            : () {
+                Navigator.of(context).pop();
+                _openGallery(context, m);
+              },
+      ),
+      onLongPress: () => EditSheet.showMemory(context, state, m),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          ClipRRect(
+            borderRadius: const BorderRadius.vertical(top: Radius.circular(18)),
+            child: media.isNotEmpty
+                ? _cover(p, m, grad, 156)
+                : PostcardArt(memory: m, colors: grad, height: 156),
+          ),
+          Padding(
+            padding: const EdgeInsets.all(14),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(m.title, style: Theme.of(context).textTheme.titleLarge),
+                const SizedBox(height: 6),
+                Row(
+                  children: [
+                    Container(
+                      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 3),
+                      decoration: BoxDecoration(
+                        color: p.fill,
+                        borderRadius: BorderRadius.circular(20),
+                      ),
+                      child: Text(
+                        m.tag,
+                        style: TextStyle(
+                          color: p.warm,
+                          fontSize: 12,
+                          fontWeight: FontWeight.w600,
+                        ),
+                      ),
+                    ),
+                    const SizedBox(width: 8),
+                    Expanded(
+                      child: Text(
+                        m.meta,
+                        style: TextStyle(
+                          color: p.ink2,
+                          fontSize: 13,
+                          fontWeight: FontWeight.w500,
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 8),
+                Text(m.note, style: TextStyle(color: p.ink2)),
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _hero(AppPalette p, Memory m, List<Color> grad) {
+    final media = m.media;
+    if (media.isEmpty) return PostcardArt(memory: m, colors: grad, height: 150);
+    return Column(
+      children: [
+        ClipRRect(
+          borderRadius: BorderRadius.circular(18),
+          child: _cover(p, m, grad, 150),
+        ),
+        if (media.length > 1) ...[
+          const SizedBox(height: 10),
+          SizedBox(
+            height: 64,
+            child: ListView.separated(
+              scrollDirection: Axis.horizontal,
+              itemCount: media.length,
+              separatorBuilder: (context, index) => const SizedBox(width: 8),
+              itemBuilder: (context, i) {
+                return GestureDetector(
+                  onTap: () => _openGallery(context, m, index: i),
+                  child: Stack(
+                    children: [
+                      _thumb(p, media[i], 64),
+                      Positioned(
+                        left: 6,
+                        bottom: 4,
+                        child: Text(
+                          '${i + 1}',
+                          style: TextStyle(
+                            color: Colors.white.withValues(alpha: .95),
+                            fontSize: 11,
+                            fontWeight: FontWeight.w700,
+                            shadows: const [
+                              Shadow(blurRadius: 4, color: Colors.black54),
+                            ],
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                );
+              },
+            ),
+          ),
+        ],
+      ],
+    );
+  }
+
+  Widget _cover(AppPalette p, Memory m, List<Color> grad, double height) {
+    MediaItem? firstImage;
+    for (final item in m.media) {
+      if (item.isImage) {
+        firstImage = item;
+        break;
+      }
+    }
+    if (firstImage != null) {
+      return _photoCollage(m, firstImage, height, p, grad);
+    }
+    if (m.media.isNotEmpty && m.media.first.isVideo) {
+      final thumb = m.media.first.thumbPath;
+      if (thumb != null) {
+        return SizedBox(
+          height: height,
+          width: double.infinity,
+          child: Stack(
+            fit: StackFit.expand,
+            children: [
+              Image.file(
+                File(thumb),
+                fit: BoxFit.cover,
+                errorBuilder: (context, error, stackTrace) =>
+                    _videoFallback(p, m, height),
+              ),
+              Center(child: _playRing()),
+            ],
+          ),
+        );
+      }
+      return _videoFallback(p, m, height);
+    }
+    return _gradientHero(p, m, grad, height);
+  }
+
+  Widget _photoCollage(
+    Memory m,
+    MediaItem cover,
+    double height,
+    AppPalette p,
+    List<Color> grad,
+  ) {
+    final extras = m.media.where((e) => e.path != cover.path).take(2).toList();
+    final more = m.media.length - 1 - extras.length;
+    return SizedBox(
+      height: height,
+      width: double.infinity,
+      child: Stack(
+        fit: StackFit.expand,
+        children: [
+          Image.file(
+            File(cover.path),
+            fit: BoxFit.cover,
+            errorBuilder: (context, error, stackTrace) =>
+                PostcardArt(memory: m, colors: grad, height: height),
+          ),
+          if (extras.isNotEmpty)
+            Positioned(
+              right: 12,
+              bottom: 12,
+              child: SizedBox(
+                width: extras.length == 1 ? 52 : 78,
+                height: 58,
+                child: Stack(
+                  children: [
+                    for (var i = 0; i < extras.length; i++)
+                      Positioned(
+                        right: i * 22.0,
+                        bottom: i * 6.0,
+                        child: Transform.rotate(
+                          angle: (i == 0 ? -0.08 : 0.1),
+                          child: _thumb(p, extras[i], 48),
+                        ),
+                      ),
+                  ],
+                ),
+              ),
+            ),
+          if (more > 0)
+            Positioned(
+              right: 12,
+              top: 12,
+              child: Container(
+                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                decoration: BoxDecoration(
+                  color: Colors.black.withValues(alpha: .55),
+                  borderRadius: BorderRadius.circular(12),
+                ),
+                child: Text(
+                  '+$more',
+                  style: const TextStyle(
+                    color: Colors.white,
+                    fontSize: 12,
+                    fontWeight: FontWeight.w700,
+                  ),
+                ),
+              ),
+            ),
+        ],
+      ),
+    );
+  }
+
+  Widget _playRing() {
+    return ClipOval(
+      child: BackdropFilter(
+        filter: ImageFilter.blur(sigmaX: 8, sigmaY: 8),
+        child: Container(
+          width: 52,
+          height: 52,
+          decoration: BoxDecoration(
+            shape: BoxShape.circle,
+            color: Colors.white.withValues(alpha: .22),
+            border: Border.all(color: Colors.white.withValues(alpha: .7)),
+          ),
+          child: const Icon(Icons.play_arrow, color: Colors.white, size: 28),
+        ),
+      ),
+    );
+  }
+
+  Widget _videoFallback(AppPalette p, Memory m, double height) {
+    return SizedBox(
+      height: height,
+      width: double.infinity,
+      child: DecoratedBox(
+        decoration: const BoxDecoration(
+          gradient: LinearGradient(
+            begin: Alignment.topLeft,
+            end: Alignment.bottomRight,
+            colors: [Color(0xFF243244), Color(0xFF8A6232)],
+          ),
+        ),
+        child: Stack(
+          children: [
+            const Positioned(
+              left: 12,
+              top: 12,
+              child: Text(
+                'FILM',
+                style: TextStyle(
+                  color: Colors.white70,
+                  fontSize: 11,
+                  fontWeight: FontWeight.w700,
+                  letterSpacing: 2,
+                ),
+              ),
+            ),
+            Center(child: _playRing()),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _thumb(AppPalette p, MediaItem item, double size) {
+    return ClipRRect(
+      borderRadius: BorderRadius.circular(10),
+      child: SizedBox(
+        width: size,
+        height: size,
+        child: item.isImage
+            ? Image.file(
+                File(item.path),
+                fit: BoxFit.cover,
+                errorBuilder: (context, error, stackTrace) => ColoredBox(
+                  color: p.fill,
+                  child: Icon(Icons.broken_image_outlined, color: p.ink3, size: 18),
+                ),
+              )
+            : item.thumbPath != null
+                ? Stack(
+                    fit: StackFit.expand,
+                    children: [
+                      Image.file(
+                        File(item.thumbPath!),
+                        fit: BoxFit.cover,
+                        errorBuilder: (context, error, stackTrace) =>
+                            _videoThumbFallback(p, size),
+                      ),
+                      Center(
+                        child: Icon(
+                          Icons.play_arrow,
+                          color: Colors.white,
+                          size: size * 0.4,
+                          shadows: const [
+                            Shadow(blurRadius: 4, color: Colors.black54),
+                          ],
+                        ),
+                      ),
+                    ],
+                  )
+                : _videoThumbFallback(p, size),
+      ),
+    );
+  }
+
+  Widget _videoThumbFallback(AppPalette p, double size) {
+    return ColoredBox(
+      color: const Color(0xFF1A2430),
+      child: Icon(Icons.play_arrow, color: p.amber, size: size * 0.4),
+    );
+  }
+
+  Widget _gradientHero(AppPalette p, Memory m, List<Color> grad, double height) {
+    return Container(
+      height: height,
+      width: double.infinity,
+      decoration: BoxDecoration(
+        borderRadius: BorderRadius.circular(18),
+        gradient: LinearGradient(
+          begin: Alignment.topLeft,
+          end: Alignment.bottomRight,
+          colors: grad,
+        ),
+      ),
+      child: Center(child: _memoryIcon(m.icon, p.ink.withValues(alpha: .45))),
+    );
+  }
+
+  Widget _memoryIcon(MemoryIcon icon, Color color) {
+    final map = <MemoryIcon, IconData>{
+      MemoryIcon.postcard: Icons.photo,
+      MemoryIcon.mountain: Icons.terrain,
+      MemoryIcon.sea: Icons.waves,
+    };
+    return Icon(map[icon], color: color, size: 40);
+  }
+}

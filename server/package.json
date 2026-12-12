@@ -1,0 +1,13 @@
+{
+  "name": "zuji-sync-server",
+  "version": "1.0.0",
+  "private": true,
+  "description": "「足迹」App 云同步快照仓库",
+  "main": "server.js",
+  "scripts": {
+    "start": "node server.js"
+  },
+  "dependencies": {
+    "express": "^4.19.2"
+  }
+}

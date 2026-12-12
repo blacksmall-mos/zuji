@@ -1,0 +1,1563 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#F7F1E3" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#16130E" media="(prefers-color-scheme: dark)">
+<title>足迹 · 云游集章册</title>
+<style>
+/* ===================================================================
+   足迹 · 云游集章册 —— 原型
+   品牌：足迹 ｜ Slogan：步履赴云川，帧里藏山河
+   视觉：电子护照（墨蓝封面 + 烫金）+ 琥珀印章 + 冷蓝回忆 + 玻璃质感
+   真模糊只用于悬浮层（tab / 弹层）。内容卡片用半透明填充，保证文字清晰。
+   =================================================================== */
+
+:root {
+  color-scheme: light dark;
+  --paper: #F7F1E3;
+  --paper-2: #FDF9EE;
+  --paper-3: #F1E9D6;
+  --ink: #262017;
+  --ink-2: #5C5340;
+  --ink-3: #3B3225;
+  --navy: #16324E;
+  --navy-2: #0E2338;
+  --gold: #C9A14A;
+  --gold-text: #E3C77C;
+  --amber: #8A5C10;
+  --blue: #2C5C85;
+  --stamp-red: #A8452F;
+  --hairline: rgba(38, 32, 23, 0.12);
+  --fill: rgba(138, 92, 16, 0.10);
+  --glass-fill: rgba(255, 253, 247, 0.62);
+  --glass-fill-strong: rgba(255, 253, 247, 0.78);
+  --glass-border: rgba(255, 255, 255, 0.65);
+  --glass-highlight: rgba(255, 255, 255, 0.85);
+  --brand-grad: linear-gradient(120deg, #6E4306 0%, #8A5C10 55%, #6E4306 100%);
+  --cover-hi: #1D3D5E;
+  --cover: #16324E;
+  --cover-lo: #0E2338;
+  --r-sm: 10px; --r-md: 14px; --r-lg: 22px; --r-xl: 26px;
+  --font: -apple-system, BlinkMacSystemFont, "SF Pro Text", "PingFang SC", "Microsoft YaHei", "Noto Sans CJK SC", "Segoe UI", Roboto, sans-serif;
+  --font-display: "Songti SC", "STSong", "Noto Serif CJK SC", "Source Han Serif SC", "SimSun", Georgia, "Times New Roman", serif;
+  --ease: cubic-bezier(0.32, 0.72, 0, 1);
+  --dur: 0.3s;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    --paper: #16130E;
+    --paper-2: #201C15;
+    --paper-3: #2A251C;
+    --ink: #F0E9D8;
+    --ink-2: #C8BFA6;
+    --ink-3: #B3A98E;
+    --amber: #E0A64A;
+    --blue: #7FA6CC;
+    --stamp-red: #D0705A;
+    --hairline: rgba(240, 233, 216, 0.14);
+    --fill: rgba(224, 166, 74, 0.14);
+    --glass-fill: rgba(32, 28, 21, 0.55);
+    --glass-fill-strong: rgba(32, 28, 21, 0.72);
+    --glass-border: rgba(255, 255, 255, 0.12);
+    --glass-highlight: rgba(255, 255, 255, 0.12);
+    --brand-grad: linear-gradient(120deg, #D9B25F 0%, #E9C87A 55%, #D9B25F 100%);
+  }
+}
+
+*, *::before, *::after { box-sizing: border-box; }
+html { -webkit-text-size-adjust: 100%; }
+body {
+  margin: 0; font-family: var(--font); color: var(--ink);
+  background: #20190F; -webkit-font-smoothing: antialiased; text-rendering: optimizeLegibility;
+}
+button { font-family: inherit; cursor: pointer; color: inherit; }
+h1, h2, h3, p { margin: 0; }
+[hidden] { display: none !important; }
+
+.stage { min-height: 100vh; min-height: 100dvh; display: flex; align-items: center; justify-content: center; padding: 24px; }
+.phone {
+  position: relative; width: 390px; height: 844px; max-width: 100%; max-height: 100dvh;
+  border-radius: 44px; overflow: hidden;
+  background-image:
+    radial-gradient(rgba(90, 68, 32, .14) .55px, transparent .7px),
+    radial-gradient(120% 55% at 12% 0%, rgba(201,161,74,.16), transparent 52%),
+    radial-gradient(120% 70% at 88% 18%, rgba(44,92,133,.12), transparent 55%),
+    radial-gradient(130% 50% at 50% 100%, rgba(168,69,47,.06), transparent 55%),
+    linear-gradient(180deg, #FBF6EA 0%, #F7F1E3 48%, #F0E7D3 100%);
+  background-size: 3px 3px, auto, auto, auto, auto;
+  box-shadow: 0 40px 80px rgba(0,0,0,.5), 0 0 0 10px #0a0a0a, 0 0 0 12px #2a2a2a;
+}
+@media (prefers-color-scheme: dark) {
+  .phone {
+    background-image:
+      radial-gradient(rgba(240, 220, 180, .14) .55px, transparent .7px),
+      radial-gradient(120% 55% at 12% 0%, rgba(201,161,74,.12), transparent 52%),
+      radial-gradient(120% 70% at 88% 18%, rgba(44,92,133,.16), transparent 55%),
+      radial-gradient(130% 50% at 50% 100%, rgba(168,69,47,.08), transparent 55%),
+      linear-gradient(180deg, #1B1710 0%, #16130E 48%, #131009 100%);
+    background-size: 3px 3px, auto, auto, auto, auto;
+  }
+}
+@media (max-width: 520px) {
+  body { background: var(--paper); }
+  .stage { padding: 0; }
+  .phone { width: 100%; height: 100dvh; border-radius: 0; box-shadow: none; }
+  .statusbar { display: none; }
+  .app { padding-top: max(14px, env(safe-area-inset-top)); }
+}
+
+.statusbar {
+  position: absolute; top: 0; left: 0; right: 0; height: 47px; z-index: 30;
+  display: flex; align-items: center; justify-content: space-between; padding: 0 24px;
+  color: var(--ink); pointer-events: none;
+}
+.statusbar .time { font-size: 15px; font-weight: 600; letter-spacing: .2px; font-variant-numeric: tabular-nums; }
+.statusbar .status { display: flex; align-items: center; gap: 6px; }
+.statusbar svg { display: block; }
+
+.app {
+  position: absolute; inset: 0; overflow-y: auto; padding: 47px 0 116px;
+  scrollbar-width: none; overscroll-behavior: contain;
+}
+.app::-webkit-scrollbar { display: none; }
+.phone.is-locked .app { overflow: hidden; }
+.screen { display: none; padding: 8px 20px 28px; }
+.screen.is-active { display: block; animation: screen-in var(--dur) var(--ease); }
+@keyframes screen-in { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: none; } }
+
+.header { margin-bottom: 18px; }
+.header__row { display: flex; align-items: center; gap: 9px; margin-bottom: 14px; }
+.header__mark { width: 30px; height: 30px; flex: none; }
+.header__mark svg { width: 100%; height: 100%; display: block; }
+.eyebrow { font-size: 13px; font-weight: 600; letter-spacing: .08em; color: var(--amber); }
+.spacer { flex: 1; }
+.brand-title {
+  font-family: var(--font-display); font-size: 44px; line-height: 1.02; font-weight: 700;
+  letter-spacing: .1em; background: var(--brand-grad);
+  -webkit-background-clip: text; background-clip: text; color: transparent;
+}
+.brand-slogan {
+  margin-top: 10px; font-family: var(--font-display); font-size: 15px;
+  letter-spacing: .14em; color: var(--ink-2);
+}
+.brand-slogan::before { content: "—"; color: var(--amber); margin-right: 10px; letter-spacing: 0; }
+.header--compact { margin-bottom: 16px; }
+.header--compact .eyebrow { display: block; margin-bottom: 6px; }
+.header--compact .brand-title { font-size: 32px; letter-spacing: .14em; }
+.icon-btn {
+  width: 44px; height: 44px; border-radius: 50%; border: 0; flex: none;
+  display: grid; place-items: center; background: transparent; color: var(--ink-2);
+}
+.icon-btn:active { background: var(--fill); }
+.icon-btn svg { width: 22px; height: 22px; }
+
+.section-head { display: flex; align-items: center; justify-content: space-between; margin: 22px 0 12px; }
+.section-title {
+  display: flex; align-items: center; gap: 8px; font-size: 13px; font-weight: 600;
+  color: var(--ink-2); margin: 22px 0 12px;
+}
+.section-head .section-title { margin: 0; }
+.section-title::before { content: ""; width: 6px; height: 6px; border-radius: 50%; background: var(--amber); }
+.text-btn { border: 0; background: none; color: var(--amber); font-size: 13px; font-weight: 600; min-height: 32px; padding: 0 2px; }
+
+.glass-card {
+  background: var(--glass-fill-strong);
+  border: 1px solid var(--glass-border);
+  box-shadow: inset 0 1px 0 var(--glass-highlight), 0 10px 28px rgba(38, 32, 23, 0.08);
+}
+
+button.cover {
+  display: block; width: 100%; font: inherit; text-align: center;
+  position: relative; overflow: hidden; cursor: pointer;
+  border-radius: var(--r-xl); padding: 30px 24px 22px;
+  color: var(--gold-text);
+  background:
+    radial-gradient(130% 100% at 50% 0%, rgba(201,161,74,.20), rgba(201,161,74,0) 56%),
+    linear-gradient(160deg, var(--cover-hi) 0%, var(--cover) 46%, var(--cover-lo) 100%);
+  border: 1px solid rgba(201,161,74,.42);
+  box-shadow: inset 0 0 0 5px rgba(0,0,0,.14), inset 0 1px 0 rgba(255,255,255,.14), 0 18px 40px rgba(14,35,56,.32);
+}
+.cover:active { transform: scale(.985); }
+.cover__sheen {
+  position: absolute; inset: 0; pointer-events: none;
+  background: linear-gradient(115deg, transparent 28%, rgba(255,255,255,.16) 46%, transparent 62%);
+  transform: translateX(-35%);
+  animation: sheen 2.8s var(--ease) .45s both;
+}
+@keyframes sheen { to { transform: translateX(32%); } }
+.cover::after {
+  content: ""; position: absolute; inset: 9px; border: 1px solid rgba(201,161,74,.5); border-radius: 15px; pointer-events: none;
+}
+.tick { position: absolute; width: 11px; height: 11px; border: 1px solid rgba(201,161,74,.7); z-index: 1; pointer-events: none; }
+.tick.tl { top: 18px; left: 18px; border-right: 0; border-bottom: 0; }
+.tick.tr { top: 18px; right: 18px; border-left: 0; border-bottom: 0; }
+.tick.bl { bottom: 18px; left: 18px; border-right: 0; border-top: 0; }
+.tick.br { bottom: 18px; right: 18px; border-left: 0; border-top: 0; }
+.cover__emblem { position: relative; display: block; width: 58px; height: 58px; margin: 0 auto 14px; }
+.cover__emblem svg { width: 100%; height: 100%; display: block; }
+.cover__title, .cover__sub, .cover__rule { display: block; position: relative; }
+.cover__title { font-family: var(--font-display); font-size: 24px; letter-spacing: .22em; text-align: center; font-weight: 600; text-indent: .22em; }
+.cover__sub { text-align: center; font-size: 10px; letter-spacing: .18em; margin-top: 8px; color: rgba(227,199,124,.9); text-indent: .18em; white-space: nowrap; }
+.cover__rule { width: 44px; height: 1px; background: rgba(201,161,74,.55); margin: 16px auto 0; }
+.cover__meta {
+  position: relative; display: flex; justify-content: center; gap: 20px; margin-top: 14px; font-size: 12px;
+}
+.cover__meta span { display: flex; align-items: baseline; gap: 4px; }
+.cover__meta b { font-family: var(--font-display); font-size: 18px; font-weight: 700; font-variant-numeric: tabular-nums; }
+.cover-hint { text-align: center; font-size: 12px; letter-spacing: .12em; color: var(--ink-3); margin: 8px 0 0; }
+.cover-dot { display: inline-block; width: 18px; height: 18px; border-radius: 50%; background: var(--cover); box-shadow: inset 0 0 0 1.5px rgba(201,161,74,.8); flex: none; vertical-align: middle; }
+.swatch-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 16px; margin: 18px 0 6px; }
+.swatch { display: flex; flex-direction: column; align-items: center; gap: 7px; background: none; border: 0; padding: 0; }
+.swatch__dot {
+  width: 52px; height: 52px; border-radius: 50%;
+  background: linear-gradient(160deg, var(--sw-hi), var(--sw-lo));
+  box-shadow: inset 0 0 0 2px rgba(201,161,74,.7), inset 0 1px 0 rgba(255,255,255,.18);
+  position: relative; display: grid; place-items: center;
+}
+.swatch[aria-pressed="true"] .swatch__dot::after {
+  content: "✓"; color: #E3C77C; font-size: 20px; font-weight: 700; text-shadow: 0 1px 2px rgba(0,0,0,.4);
+}
+.swatch__label { font-size: 13px; color: var(--ink-2); }
+.swatch[aria-pressed="true"] .swatch__label { color: var(--ink); font-weight: 600; }
+
+.progress-card { margin-top: 14px; padding: 16px; border-radius: var(--r-md); }
+.progress-card__row { display: flex; justify-content: space-between; align-items: baseline; }
+.progress-card__row .label { font-size: 15px; font-weight: 600; }
+.progress-card__row .value { font-size: 13px; color: var(--ink-2); font-variant-numeric: tabular-nums; }
+.progress-bar { height: 6px; border-radius: 999px; background: var(--paper-3); margin: 10px 0 8px; overflow: hidden; }
+.progress-bar__fill {
+  height: 100%; width: 0; border-radius: 999px;
+  background: linear-gradient(90deg, var(--amber), var(--gold));
+  transition: width .6s var(--ease);
+}
+.progress-card__sub { font-size: 13px; color: var(--ink-2); line-height: 1.45; }
+.province-row { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 12px; }
+.province-chip { font-size: 12px; line-height: 1; padding: 6px 10px; border-radius: 999px; background: var(--fill); color: var(--amber); }
+
+.stamp-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; }
+.stamp-card {
+  aspect-ratio: 1; display: grid; place-items: center; padding: 8px; border-radius: var(--r-md);
+  font: inherit; text-align: center;
+}
+.stamp-card:active { transform: scale(.97); }
+.stamp-card--ghost {
+  background: transparent;
+  border-style: dashed;
+  border-color: rgba(138, 92, 16, .38);
+  box-shadow: none;
+}
+.stamp { width: 100%; height: 100%; display: block; overflow: visible; }
+.stamp text { text-anchor: middle; }
+.stamp .ring-o { fill: none; stroke: var(--amber); stroke-width: 3; }
+.stamp .ring-i { fill: none; stroke: var(--amber); stroke-width: 1.4; stroke-dasharray: 3 2; }
+.stamp .mark { fill: var(--amber); }
+.stamp .city { fill: var(--ink); font-size: 15px; font-weight: 700; font-family: var(--font-display); }
+.stamp .date { fill: var(--ink-2); font-size: 9px; letter-spacing: .04em; }
+.stamp--locked .ring-o, .stamp--locked .ring-i { stroke: var(--ink-3); }
+.stamp--locked .city { fill: var(--ink-2); }
+.stamp--locked .date { fill: var(--ink-3); }
+.stamp--badge .ring-o, .stamp--badge .ring-i { stroke: var(--gold); }
+.stamp--badge .mark { fill: var(--gold); }
+.stamp--badge .city { fill: var(--amber); }
+
+.memview { display: none; }
+.memview.is-active { display: block; animation: screen-in var(--dur) var(--ease); }
+.postcard-list, .ticket-list { display: none; }
+.postcard-list.is-active, .ticket-list.is-active { display: flex; flex-direction: column; gap: 14px; }
+
+.timeline { position: relative; }
+.timeline::before {
+  content: ""; position: absolute; left: 4px; top: 8px; bottom: 8px; width: 1px;
+  background: linear-gradient(var(--amber), rgba(138,92,16,.05));
+}
+.tl-year {
+  font-family: var(--font-display); font-size: 13px; letter-spacing: .22em;
+  color: var(--amber); margin: 4px 0 10px 20px;
+}
+.tl-item {
+  position: relative; display: block; width: calc(100% - 18px); margin: 0 0 10px 18px;
+  padding: 12px 14px 12px 16px; border-radius: 14px; text-align: left; font: inherit;
+}
+.tl-item::before {
+  content: ""; position: absolute; left: -18px; top: 18px; width: 9px; height: 9px; border-radius: 50%;
+  background: var(--amber); box-shadow: 0 0 0 3px var(--paper);
+}
+.tl-date { display: block; font-size: 12px; letter-spacing: .08em; color: var(--amber); font-variant-numeric: tabular-nums; }
+.tl-title { display: block; font-size: 16px; font-weight: 700; margin: 3px 0; }
+.tl-note { display: block; font-size: 13px; color: var(--ink-2); line-height: 1.45; }
+
+.postcard { border-radius: var(--r-md); overflow: hidden; padding: 0; text-align: left; font: inherit; display: block; width: 100%; }
+.postcard:active, .ticket:active, .tl-item:active, .theme-card:active { transform: scale(.985); }
+.postcard__img { height: 132px; position: relative; display: grid; place-items: center; color: rgba(255,255,255,.92); }
+.postcard__img svg { width: 42px; height: 42px; filter: drop-shadow(0 2px 4px rgba(0,0,0,.28)); }
+.postcard__body { padding: 16px; position: relative; background: var(--glass-fill-strong); }
+.postcard__title { display: block; font-size: 17px; font-weight: 700; margin-bottom: 2px; }
+.postcard__body .meta { font-size: 13px; color: var(--ink-2); margin-bottom: 8px; display: block; }
+.postcard__body .note { font-size: 15px; color: var(--ink); line-height: 1.5; display: block; }
+.postcard__mini {
+  position: absolute; right: 14px; top: -22px; width: 52px; height: 52px;
+  background: var(--paper-2); border-radius: 50%; padding: 3px; overflow: hidden;
+  box-shadow: 0 3px 8px rgba(0,0,0,.15);
+}
+.grad-rain { background: linear-gradient(155deg, #8eb6c2, #3d6c76 58%, #1b3c44); }
+.grad-lake { background: linear-gradient(155deg, #c3ceda, #627490 52%, #2c3d56); }
+.grad-sea { background: linear-gradient(155deg, #7ec3d2, #2f7590 55%, #163e4e); }
+.grad-night { background: linear-gradient(160deg, #3c4a70, #1a2140 60%, #101424); }
+.grad-sand { background: linear-gradient(155deg, #e4c890, #b48448 52%, #6a4826); }
+.grad-snow { background: linear-gradient(160deg, #e7eef3, #9aafc0 48%, #4c6174); }
+.grad-city { background: linear-gradient(160deg, #c4a27a, #7a5340 50%, #3a2a28); }
+
+.ticket {
+  display: grid; grid-template-columns: 1fr 96px; padding: 0; width: 100%;
+  border-radius: 16px; overflow: hidden; text-align: left; font: inherit;
+}
+.ticket__main { padding: 14px 12px 14px 16px; display: flex; flex-direction: column; justify-content: center; }
+.ticket__kind { font-size: 11px; letter-spacing: .18em; color: var(--amber); font-weight: 700; }
+.ticket__title { font-size: 16px; font-weight: 700; margin: 4px 0; }
+.ticket__meta { font-size: 12px; color: var(--ink-2); font-variant-numeric: tabular-nums; }
+.ticket__stub {
+  border-left: 1px dashed var(--hairline);
+  display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 6px;
+  background: rgba(138, 92, 16, .06);
+}
+.ticket__code { font-weight: 700; letter-spacing: .06em; color: var(--amber); font-size: 13px; font-variant-numeric: tabular-nums; }
+.ticket__mini { font-size: 12px; color: var(--ink-2); font-family: var(--font-display); }
+
+.theme-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 12px; }
+.theme-card { position: relative; padding: 18px 16px; border-radius: var(--r-md); text-align: left; font: inherit; width: 100%; }
+.theme-card__icon { width: 38px; height: 38px; border-radius: 11px; display: grid; place-items: center; margin-bottom: 12px; }
+.theme-card__icon svg { width: 21px; height: 21px; }
+.theme-card__name { display: block; font-size: 16px; font-weight: 700; margin-bottom: 3px; }
+.theme-card__meta { display: block; font-size: 12px; color: var(--ink-2); }
+.theme-card.is-saved::after {
+  content: "已藏"; position: absolute; top: 14px; right: 12px;
+  font-size: 11px; letter-spacing: .08em; color: var(--amber); font-weight: 700;
+}
+.icon-sea { background: rgba(44,92,133,.16); color: var(--blue); }
+.icon-town { background: rgba(138,92,16,.14); color: var(--amber); }
+.icon-snow { background: rgba(44,92,133,.14); color: var(--blue); }
+.icon-maple { background: rgba(168,69,47,.14); color: var(--stamp-red); }
+
+.list { border-radius: var(--r-md); overflow: hidden; }
+.list-row {
+  position: relative; display: flex; align-items: center; justify-content: space-between;
+  gap: 12px; min-height: 54px; padding: 10px 16px; color: var(--ink);
+  background: none; border: 0; width: 100%; font-size: 15px; text-align: left; font: inherit;
+}
+button.list-row:active { background: var(--fill); }
+.list-row + .list-row::before, label.list-row + .list-row::before, .list-row + label.list-row::before {
+  content: ""; position: absolute; top: 0; left: 16px; right: 0; height: 1px; background: var(--hairline);
+}
+.list-row .chevron { color: var(--ink-3); font-size: 20px; line-height: 1; }
+.list-row__main, .list-row__text { display: flex; min-width: 0; }
+.list-row__main { align-items: center; gap: 12px; }
+.list-row__text { flex-direction: column; gap: 2px; }
+.list-row__text small { color: var(--ink-2); font-size: 12px; font-weight: 400; }
+.list-row.is-done { color: var(--ink-2); }
+.step-num, .list-ico {
+  width: 32px; height: 32px; border-radius: 10px; display: grid; place-items: center; flex: none;
+  background: var(--fill); color: var(--amber); font-weight: 700; font-size: 14px;
+}
+.step-num { border-radius: 50%; }
+.list-ico svg { width: 16px; height: 16px; }
+.pill { flex: none; font-size: 12px; color: var(--ink-2); background: var(--paper-3); border-radius: 999px; padding: 4px 8px; }
+.pill--add { color: var(--amber); background: var(--fill); font-weight: 600; }
+.empty { font-size: 14px; color: var(--ink-2); line-height: 1.6; margin: 2px 2px 0; }
+
+.profile-card { display: flex; align-items: center; gap: 14px; padding: 18px 16px; border-radius: var(--r-md); }
+.avatar {
+  width: 56px; height: 56px; border-radius: 50%; flex: none; display: grid; place-items: center;
+  color: #fff; font-weight: 700; font-size: 22px; font-family: var(--font-display);
+  background: linear-gradient(150deg, #1C3B5C, var(--navy-2));
+  box-shadow: inset 0 0 0 2px rgba(201,161,74,.55);
+}
+.profile-card .name { font-size: 18px; font-weight: 700; }
+.profile-card .stats { font-size: 12px; color: var(--ink-2); margin-top: 4px; letter-spacing: .02em; }
+.figure-row { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; margin-top: 12px; }
+.figure { text-align: center; padding: 12px 4px 10px; border-radius: var(--r-md); }
+.figure b { display: block; font-family: var(--font-display); font-size: 22px; font-weight: 700; color: var(--amber); font-variant-numeric: tabular-nums; }
+.figure span { font-size: 12px; color: var(--ink-2); }
+
+.ritual { display: flex; gap: 14px; align-items: center; padding: 14px 14px 14px 10px; border-radius: var(--r-lg); }
+.ritual__preview { width: 92px; height: 92px; flex: none; }
+.ritual__preview svg { width: 100%; height: 100%; }
+.ritual h2 { font-family: var(--font-display); font-size: 20px; font-weight: 700; letter-spacing: .06em; margin-bottom: 4px; }
+.ritual p { font-size: 13px; color: var(--ink-2); line-height: 1.55; }
+
+.tabbar {
+  position: absolute; left: 50%; bottom: calc(env(safe-area-inset-bottom, 0px) + 12px); transform: translateX(-50%);
+  z-index: 25; display: flex; align-items: center; justify-content: space-around;
+  width: min(92%, 360px); padding: 8px; border-radius: 30px;
+  background: var(--glass-fill);
+  -webkit-backdrop-filter: blur(24px) saturate(1.4);
+  backdrop-filter: blur(24px) saturate(1.4);
+  border: 1px solid var(--glass-border);
+  box-shadow: inset 0 1px 0 var(--glass-highlight), 0 14px 34px rgba(38, 32, 23, 0.20);
+}
+.tab {
+  flex: 1; min-width: 44px; min-height: 52px; border: 0; background: none;
+  display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px;
+  color: var(--ink-2); font-size: 11px;
+}
+.tab svg { width: 23px; height: 23px; }
+.tab[aria-current="page"] { color: var(--amber); font-weight: 600; }
+.tab--fab { min-width: 0; flex: 0 0 62px; position: relative; }
+.tab--fab .fab {
+  width: 58px; height: 58px; margin-top: -30px; border-radius: 50%;
+  display: grid; place-items: center; color: #fff;
+  background: linear-gradient(150deg, #1C3B5C, var(--navy-2));
+  box-shadow: 0 10px 20px rgba(14,35,56,.42), inset 0 0 0 2px rgba(201,161,74,.6), inset 0 1px 0 rgba(255,255,255,.18);
+}
+.tab--fab[aria-current="page"] .fab {
+  box-shadow: 0 0 0 4px rgba(201,161,74,.28), 0 10px 20px rgba(14,35,56,.42), inset 0 0 0 2px #E3C77C, inset 0 1px 0 rgba(255,255,255,.22);
+}
+.tab--fab .fab svg { width: 26px; height: 26px; }
+.tab--fab .fab:active { transform: scale(.94); }
+
+.sheet-layer { position: absolute; inset: 0; z-index: 40; display: none; }
+.sheet-layer.is-open { display: block; }
+.sheet-backdrop { position: absolute; inset: 0; background: rgba(20,16,10,.45); animation: fade var(--dur) var(--ease); }
+.sheet {
+  position: absolute; left: 0; right: 0; bottom: 0;
+  max-height: 88dvh; overflow-y: auto; overscroll-behavior: contain;
+  border-radius: 24px 24px 0 0;
+  padding: 8px 20px calc(env(safe-area-inset-bottom, 0px) + 16px);
+  background: var(--glass-fill-strong);
+  -webkit-backdrop-filter: blur(28px) saturate(1.4);
+  backdrop-filter: blur(28px) saturate(1.4);
+  border: 1px solid var(--glass-border); border-bottom: 0;
+  box-shadow: inset 0 1px 0 var(--glass-highlight), 0 -12px 40px rgba(0,0,0,.25);
+  animation: sheet-up .34s var(--ease);
+  outline: none;
+}
+.sheet-grabber { width: 38px; height: 5px; border-radius: 999px; background: var(--ink-3); opacity: .45; margin: 4px auto 14px; }
+.sheet h2 { font-family: var(--font-display); font-size: 26px; font-weight: 700; letter-spacing: .06em; margin-bottom: 8px; }
+.sheet-kicker { font-size: 12px; letter-spacing: .16em; color: var(--amber); margin-bottom: 6px; }
+.sheet-hint { font-size: 14px; color: var(--ink-2); line-height: 1.5; }
+.sheet-actions {
+  display: flex; gap: 12px;
+  margin-top: 18px; padding-top: 4px;
+}
+.sheet-actions .btn { flex: 1; }
+
+.btn {
+  display: inline-flex; align-items: center; justify-content: center; gap: 8px;
+  min-height: 48px; padding: 0 20px; border: 0; border-radius: var(--r-md);
+  font-size: 16px; font-weight: 600; transition: transform .15s ease-out, opacity .15s ease-out;
+}
+.btn:active { transform: scale(.97); }
+.btn:disabled { opacity: .45; }
+.btn--prominent { background: var(--navy); color: #fff; }
+.btn--plain { background: none; color: var(--ink-2); }
+.btn--block { width: 100%; margin-top: 16px; }
+
+.segmented { display: flex; padding: 3px; gap: 3px; border-radius: 12px; background: var(--paper-3); margin-bottom: 16px; }
+.segmented button { flex: 1; min-height: 36px; border: 0; border-radius: 9px; background: none; color: var(--ink-2); font-size: 14px; }
+.segmented button[aria-selected="true"] { background: var(--paper-2); color: var(--ink); font-weight: 600; box-shadow: 0 1px 3px rgba(0,0,0,.1); }
+
+:focus-visible { outline: 3px solid var(--amber); outline-offset: 2px; border-radius: 6px; }
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { animation-duration: .01ms !important; animation-iteration-count: 1 !important; transition-duration: .01ms !important; }
+}
+@media (prefers-reduced-transparency: reduce) {
+  .tabbar, .sheet { background: var(--paper-2); -webkit-backdrop-filter: none; backdrop-filter: none; }
+  .glass-card { background: var(--paper-2); }
+}
+
+.detail-hero { position: relative; height: 150px; border-radius: var(--r-md); display: grid; place-items: center; color: rgba(255,255,255,.92); margin-bottom: 12px; overflow: hidden; }
+.detail-hero svg { width: 52px; height: 52px; filter: drop-shadow(0 2px 6px rgba(0,0,0,.3)); }
+.film { display: grid; grid-template-columns: 1.45fr .8fr .8fr; gap: 8px; height: 96px; margin-bottom: 12px; }
+.film div { border-radius: 10px; }
+.film div:nth-child(2) { filter: saturate(1.12) brightness(1.06); }
+.film div:nth-child(3) { filter: brightness(.86) saturate(.92); }
+.detail-tag { display: inline-flex; align-items: center; font-size: 12px; color: var(--ink-2); background: var(--fill); padding: 4px 11px; border-radius: 999px; margin-bottom: 10px; }
+.detail-meta { font-size: 14px; color: var(--ink-2); margin: 4px 0 10px; line-height: 1.5; }
+.detail-note { font-size: 15px; line-height: 1.65; color: var(--ink); }
+.detail-list { margin-top: 4px; }
+.stamp-hero { width: 140px; height: 140px; margin: 0 auto 8px; }
+.stamp-hero svg { width: 100%; height: 100%; }
+.pass__kicker { font-size: 12px; letter-spacing: .2em; color: var(--amber); margin-bottom: 4px; }
+.pass__grid { display: grid; grid-template-columns: 1fr 1fr; gap: 12px 16px; margin: 14px 0 6px; }
+.pass__grid span { display: block; font-size: 12px; color: var(--ink-2); margin-bottom: 2px; }
+.pass__grid b { font-size: 16px; font-weight: 650; }
+.pass__seals { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+.pass-seal { border: 1px dashed rgba(138,92,16,.45); border-radius: 12px; padding: 8px 4px; text-align: center; }
+.pass-seal b { display: block; font-family: var(--font-display); font-size: 14px; color: var(--ink); font-weight: 600; }
+.pass-seal span { font-size: 10px; color: var(--ink-2); letter-spacing: .04em; }
+.export-box {
+  white-space: pre-wrap; margin-top: 8px; padding: 12px 14px; border-radius: 12px;
+  background: var(--paper-3); color: var(--ink); font-size: 12.5px; line-height: 1.65;
+  font-family: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+}
+
+.field-label { display: block; font-size: 13px; font-weight: 600; color: var(--ink-2); margin: 16px 0 8px; }
+.field {
+  display: block; width: 100%; min-height: 48px; padding: 13px 16px; border-radius: var(--r-md);
+  border: 1px solid var(--hairline); background: var(--paper-2); color: var(--ink); font-size: 16px; font-family: inherit;
+}
+.field::placeholder { color: var(--ink-3); }
+.field:focus { outline: none; border-color: var(--amber); box-shadow: 0 0 0 3px var(--fill); }
+.field--invalid { border-color: var(--stamp-red); animation: shake .35s var(--ease); }
+textarea.field { min-height: 88px; resize: none; line-height: 1.5; }
+@keyframes shake {
+  20% { transform: translateX(-3px); } 40% { transform: translateX(3px); }
+  60% { transform: translateX(-2px); } 80% { transform: translateX(2px); }
+}
+.chip-row { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 10px; }
+.chip {
+  min-height: 36px; padding: 0 14px; border-radius: 999px; border: 1px solid var(--hairline);
+  background: var(--paper-2); color: var(--ink); font-size: 14px;
+}
+.chip[aria-pressed="true"] { background: var(--navy); color: #fff; border-color: var(--navy); }
+.stamp-picker { display: grid; grid-template-columns: repeat(4, 1fr); gap: 10px; }
+.stamp-pick {
+  aspect-ratio: 1; border-radius: var(--r-md); border: 1.5px solid var(--hairline);
+  background: var(--paper-2); display: grid; place-items: center; padding: 8px; color: var(--amber);
+}
+.stamp-pick[aria-pressed="true"] { border-color: var(--amber); background: var(--fill); box-shadow: 0 0 0 3px var(--fill); }
+.stamp-pick svg { width: 100%; height: 100%; }
+.photo-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+.photo-pick {
+  position: relative; aspect-ratio: 1.2; border-radius: 12px; border: 2px solid transparent;
+  padding: 0; overflow: hidden; color: #fff;
+}
+.photo-pick span {
+  position: absolute; left: 8px; bottom: 6px; font-size: 12px; font-weight: 700;
+  text-shadow: 0 1px 2px rgba(0,0,0,.45);
+}
+.photo-pick[aria-pressed="true"] { border-color: var(--gold); box-shadow: 0 0 0 2px rgba(201,161,74,.35); }
+.stars { display: flex; gap: 8px; }
+.star {
+  width: 42px; height: 42px; border-radius: 12px; border: 1px solid var(--hairline);
+  background: var(--paper-2); color: var(--ink-3); display: grid; place-items: center; padding: 0;
+}
+.star svg { width: 18px; height: 18px; }
+.star.is-on { color: var(--amber); background: var(--fill); border-color: transparent; }
+
+.toggle { -webkit-appearance: none; appearance: none; position: relative; flex: none; width: 51px; height: 31px; border-radius: 999px; background: var(--ink-3); cursor: pointer; transition: background .2s; }
+.toggle::after { content: ""; position: absolute; top: 2px; left: 2px; width: 27px; height: 27px; border-radius: 50%; background: #fff; box-shadow: 0 1px 3px rgba(0,0,0,.3); transition: transform .2s var(--ease); }
+.toggle:checked { background: var(--navy); }
+.toggle:checked::after { transform: translateX(20px); }
+label.list-row { cursor: pointer; }
+
+.toast {
+  position: absolute; left: 50%; bottom: calc(env(safe-area-inset-bottom, 0px) + 98px); transform: translateX(-50%);
+  z-index: 60; max-width: 86%; padding: 11px 18px; border-radius: 999px;
+  background: var(--navy-2); color: #fff; font-size: 14px; font-weight: 600; text-align: center;
+  box-shadow: 0 10px 30px rgba(0,0,0,.3); opacity: 0; pointer-events: none;
+  transition: opacity .25s var(--ease), transform .25s var(--ease);
+}
+.toast.is-show { opacity: 1; transform: translateX(-50%) translateY(-4px); }
+
+.ceremony {
+  position: absolute; inset: 0; z-index: 70; display: none;
+  flex-direction: column; align-items: center; justify-content: center; gap: 16px;
+  background: rgba(10, 16, 26, .66);
+}
+.ceremony.is-on { display: flex; }
+.ceremony__stamp { width: 168px; height: 168px; }
+.ceremony.is-on .ceremony__stamp { animation: stamp-pop .62s var(--ease); }
+.ceremony__stamp svg { width: 100%; height: 100%; filter: drop-shadow(0 16px 28px rgba(0,0,0,.35)); }
+.ceremony__caption {
+  color: var(--gold-text); font-family: var(--font-display); letter-spacing: .22em;
+  font-size: 18px; text-indent: .22em; max-width: 84%; text-align: center;
+}
+
+@keyframes fade { from { opacity: 0; } to { opacity: 1; } }
+@keyframes sheet-up { from { transform: translateY(100%); } to { transform: none; } }
+@keyframes stamp-pop {
+  0% { transform: scale(1.45) rotate(10deg); opacity: 0; }
+  60% { transform: scale(.94) rotate(-3deg); opacity: 1; }
+  100% { transform: scale(1) rotate(-4deg); }
+}
+</style>
+</head>
+<body>
+<div class="stage">
+  <div class="phone" id="phone">
+    <div class="statusbar" aria-hidden="true">
+      <span class="time">9:41</span>
+      <span class="status">
+        <svg width="17" height="11" viewBox="0 0 17 11" fill="currentColor"><rect x="0" y="7" width="3" height="4" rx="1"/><rect x="4.5" y="5" width="3" height="6" rx="1"/><rect x="9" y="2.5" width="3" height="8.5" rx="1"/><rect x="13.5" y="0" width="3" height="11" rx="1"/></svg>
+        <svg width="16" height="11" viewBox="0 0 16 11" fill="currentColor"><path d="M1 4.5a9 9 0 0 1 14 0l-1.5 1.6a6.8 6.8 0 0 0-11 0L1 4.5z"/><path d="M3.8 7.5a4.8 4.8 0 0 1 8.4 0L10.8 9a3.2 3.2 0 0 0-5.6 0L3.8 7.5z"/></svg>
+        <svg width="24" height="12" viewBox="0 0 24 12" fill="none"><rect x="0.5" y="0.5" width="21" height="11" rx="3" stroke="currentColor" opacity=".4"/><rect x="2" y="2" width="15" height="8" rx="1.5" fill="currentColor"/><path d="M23 4v4a2 2 0 0 0 0-4z" fill="currentColor" opacity=".4"/></svg>
+      </span>
+    </div>
+
+    <main class="app" id="app">
+      <section class="screen is-active" data-screen="passport">
+        <header class="header">
+          <div class="header__row">
+            <span class="header__mark" aria-hidden="true">
+              <svg viewBox="0 0 64 64" fill="none"><circle cx="32" cy="32" r="29.5" stroke="#C9A14A" stroke-width="2"/><circle cx="32" cy="32" r="23" stroke="#C9A14A" stroke-width="1.2" stroke-dasharray="3 2.8" opacity=".85"/><path d="M12 42 L24 27.5 L30 34.5 L36 28.5 L52 42 Z" fill="#C9A14A"/><circle cx="43" cy="18.5" r="3.6" fill="#E3C77C"/><path d="M18 20 L29 24.5 L20 27.5 Z" fill="#E3C77C"/></svg>
+            </span>
+            <span class="eyebrow">旅行 · 集章</span>
+            <span class="spacer"></span>
+            <button class="icon-btn" type="button" aria-label="我的与设置" data-goto="mine" data-anchor="settings-block">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M4.9 4.9l2.1 2.1M17 17l2.1 2.1M4.9 19.1L7 17M17 7l2.1-2.1"/></svg>
+            </button>
+          </div>
+          <h1 class="brand-title">足迹</h1>
+          <p class="brand-slogan">步履赴云川，帧里藏山河</p>
+        </header>
+
+        <button class="cover" type="button" data-open-passport aria-label="打开护照内页">
+          <span class="cover__sheen"></span>
+          <i class="tick tl"></i><i class="tick tr"></i><i class="tick bl"></i><i class="tick br"></i>
+          <span class="cover__emblem" aria-hidden="true">
+            <svg viewBox="0 0 64 64" fill="none"><circle cx="32" cy="32" r="29.5" stroke="#C9A14A" stroke-width="1.6"/><circle cx="32" cy="32" r="23" stroke="#C9A14A" stroke-width="1" stroke-dasharray="2.8 2.6" opacity=".8"/><path d="M12 42 L24 27.5 L30 34.5 L36 28.5 L52 42 Z" fill="#C9A14A"/><circle cx="43" cy="18.5" r="3.6" fill="#E3C77C"/><path d="M18 20 L29 24.5 L20 27.5 Z" fill="#E3C77C"/></svg>
+          </span>
+          <span class="cover__title">云游集章册</span>
+          <span class="cover__sub">YÚNYÓU · STAMP JOURNAL</span>
+          <span class="cover__rule"></span>
+          <span class="cover__meta">
+            <span>已集 <b id="count-city">6</b> 城</span>
+            <span>点亮 <b id="count-prov">6</b> 省</span>
+            <span>徽章 <b id="count-badge">3</b> 枚</span>
+          </span>
+        </button>
+        <p class="cover-hint">轻点封面，翻开内页</p>
+
+        <div class="progress-card glass-card">
+          <div class="progress-card__row">
+            <span class="label">集章进度</span>
+            <span class="value" id="progress-text">6 / 18 城</span>
+          </div>
+          <div class="progress-bar" role="progressbar" aria-valuenow="6" aria-valuemin="0" aria-valuemax="18" aria-label="集章进度">
+            <div class="progress-bar__fill" id="progress-fill"></div>
+          </div>
+          <p class="progress-card__sub" id="progress-hint">再集 3 城，解锁「沿海线」主题徽章</p>
+          <div class="province-row" id="province-row" aria-label="已点亮的省份"></div>
+        </div>
+
+        <div class="section-head" id="recent-head">
+          <h2 class="section-title">最近集章</h2>
+          <button class="text-btn" type="button" data-open-passport>全部</button>
+        </div>
+        <div class="stamp-grid" id="stamp-grid"></div>
+      </section>
+
+      <section class="screen" data-screen="memory">
+        <header class="header header--compact">
+          <p class="eyebrow">把走过的路，再看一遍</p>
+          <h1 class="brand-title">回忆</h1>
+        </header>
+        <div class="segmented" role="tablist" aria-label="回忆视图">
+          <button type="button" role="tab" data-view="timeline" aria-selected="false">时间轴</button>
+          <button type="button" role="tab" data-view="postcard" aria-selected="true">明信片</button>
+          <button type="button" role="tab" data-view="ticket" aria-selected="false">票据</button>
+        </div>
+        <div class="timeline memview" id="timeline" data-memview="timeline" hidden></div>
+        <div class="postcard-list memview is-active" id="postcard-list" data-memview="postcard"></div>
+        <div class="ticket-list memview" id="ticket-list" data-memview="ticket" hidden></div>
+      </section>
+
+      <section class="screen" data-screen="checkin">
+        <header class="header header--compact">
+          <p class="eyebrow">落下一枚只属于此刻的章</p>
+          <h1 class="brand-title">打卡</h1>
+        </header>
+        <div class="ritual glass-card">
+          <div class="ritual__preview" id="checkin-preview" aria-hidden="true"></div>
+          <div>
+            <h2>准备落章</h2>
+            <p>选地点，挑一帧颜色，留一句只给自己的话。</p>
+          </div>
+        </div>
+        <button class="btn btn--prominent btn--block" type="button" data-open-checkin>开始落章</button>
+        <h2 class="section-title">三步</h2>
+        <div class="list glass-card">
+          <button class="list-row" type="button" data-open-checkin data-focus="ci-loc">
+            <span class="list-row__main"><span class="step-num">1</span><span class="list-row__text"><span>选择地点</span><small>搜索，或点一心愿城里的名字</small></span></span>
+            <span class="chevron" aria-hidden="true">›</span>
+          </button>
+          <button class="list-row" type="button" data-open-checkin data-focus="ci-photos">
+            <span class="list-row__main"><span class="step-num">2</span><span class="list-row__text"><span>挑一帧颜色</span><small>当作这张明信片的底</small></span></span>
+            <span class="chevron" aria-hidden="true">›</span>
+          </button>
+          <button class="list-row" type="button" data-open-checkin data-focus="ci-note">
+            <span class="list-row__main"><span class="step-num">3</span><span class="list-row__text"><span>写下体验</span><small>可以给这一程打个分</small></span></span>
+            <span class="chevron" aria-hidden="true">›</span>
+          </button>
+        </div>
+      </section>
+
+      <section class="screen" data-screen="wishlist">
+        <header class="header header--compact">
+          <p class="eyebrow">还没走的路，先收进图鉴</p>
+          <h1 class="brand-title">想去</h1>
+        </header>
+        <h2 class="section-title">主题图鉴</h2>
+        <div class="theme-grid">
+          <button class="theme-card glass-card" type="button" data-theme="sea">
+            <span class="theme-card__icon icon-sea" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M3 14c2-2 4-2 6 0s4 2 6 0 4-2 6 0v4c-2-2-4-2-6 0s-4 2-6 0-4-2-6 0z"/></svg></span>
+            <span class="theme-card__name">去看海</span>
+            <span class="theme-card__meta" data-theme-count="sea">已去 1 / 6</span>
+          </button>
+          <button class="theme-card glass-card" type="button" data-theme="town">
+            <span class="theme-card__icon icon-town" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M4 21h16M6 21V9l4-3 4 3v12M10 9v4M14 9v4"/></svg></span>
+            <span class="theme-card__name">逛古镇</span>
+            <span class="theme-card__meta" data-theme-count="town">已去 0 / 6</span>
+          </button>
+          <button class="theme-card glass-card" type="button" data-theme="snow">
+            <span class="theme-card__icon icon-snow" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M3 17l6-9 4 6 3-4 5 7z"/></svg></span>
+            <span class="theme-card__name">上雪山</span>
+            <span class="theme-card__meta" data-theme-count="snow">已去 0 / 4</span>
+          </button>
+          <button class="theme-card glass-card" type="button" data-theme="maple">
+            <span class="theme-card__icon icon-maple" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M12 21c-4-3-7-6.5-7-10a7 7 0 0 1 14 0c0 3.5-3 7-7 10z"/></svg></span>
+            <span class="theme-card__name">赏秋色</span>
+            <span class="theme-card__meta" data-theme-count="maple">已去 1 / 5</span>
+          </button>
+        </div>
+        <h2 class="section-title">心愿单</h2>
+        <div class="list glass-card" id="wishlist" hidden></div>
+        <p class="empty" id="wish-empty" hidden>心愿单还是空的。从上边的图鉴里挑一座城。</p>
+      </section>
+
+      <section class="screen" data-screen="mine">
+        <header class="header header--compact">
+          <p class="eyebrow">这本护照的主人</p>
+          <h1 class="brand-title">我的</h1>
+        </header>
+        <div class="profile-card glass-card">
+          <div class="avatar" aria-hidden="true">旅</div>
+          <div>
+            <div class="name">旅行者</div>
+            <div class="stats" id="profile-sub">落章 6 次 · 编号 YJ-2024-0812</div>
+          </div>
+        </div>
+        <div class="figure-row">
+          <div class="figure glass-card"><b id="fig-city">6</b><span>城市</span></div>
+          <div class="figure glass-card"><b id="fig-prov">6</b><span>省份</span></div>
+          <div class="figure glass-card"><b id="fig-badge">3</b><span>徽章</span></div>
+        </div>
+
+        <h2 class="section-title">我的收藏</h2>
+        <div class="list glass-card">
+          <button class="list-row" type="button" data-info="badges">
+            <span class="list-row__main"><span class="list-ico" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><circle cx="12" cy="9" r="4.5"/><path d="M8.2 13.2 7 20l5-2 5 2-1.2-6.8"/></svg></span><span>成就徽章</span></span>
+            <span class="chevron" aria-hidden="true">›</span>
+          </button>
+          <button class="list-row" type="button" data-goto="memory" data-view="postcard">
+            <span class="list-row__main"><span class="list-ico" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="m3 16 5-4 3.2 2.6L14.5 12 21 17"/></svg></span><span>我的明信片</span></span>
+            <span class="chevron" aria-hidden="true">›</span>
+          </button>
+          <button class="list-row" type="button" data-goto="memory" data-view="ticket">
+            <span class="list-row__main"><span class="list-ico" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><path d="M4 7h16v10H4z"/><path d="M9 7v10"/></svg></span><span>票据与纪念</span></span>
+            <span class="chevron" aria-hidden="true">›</span>
+          </button>
+        </div>
+
+        <div id="settings-block">
+          <h2 class="section-title">设置</h2>
+          <div class="list glass-card">
+            <button class="list-row" type="button" data-open-cover><span>护照封面颜色</span><span style="display:flex;align-items:center;gap:8px"><span class="cover-dot" aria-hidden="true"></span><span class="chevron" aria-hidden="true">›</span></span></button>
+            <label class="list-row"><span>旅行提醒</span><input id="toggle-remind" class="toggle" type="checkbox" role="switch" data-on="抵达收藏过的城市时，会轻轻问你要不要落章" data-off="旅行提醒已关闭"></label>
+            <label class="list-row"><span>定位自动打卡</span><input id="toggle-autoloc" class="toggle" type="checkbox" role="switch" data-on="只在你允许时读取大致位置，精确坐标留在这台设备" data-off="定位自动打卡已关闭"></label>
+            <button class="list-row" type="button" data-info="privacy"><span>隐私与可见性</span><span class="chevron" aria-hidden="true">›</span></button>
+            <button class="list-row" type="button" data-info="export"><span>数据导出与备份</span><span class="chevron" aria-hidden="true">›</span></button>
+            <button class="list-row" type="button" data-info="about"><span>关于足迹</span><span class="chevron" aria-hidden="true">›</span></button>
+          </div>
+        </div>
+      </section>
+    </main>
+
+    <nav class="tabbar" aria-label="主导航">
+      <button class="tab" type="button" data-target="passport" aria-current="page">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 4a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2v16a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2z"/><path d="M8 2v20"/></svg>
+        <span>护照</span>
+      </button>
+      <button class="tab" type="button" data-target="memory">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="2.5"/><circle cx="8.5" cy="10" r="1.4"/><path d="M3 16.5l5-5 3.5 3.5 3-3 6.5 6.5"/></svg>
+        <span>回忆</span>
+      </button>
+      <button class="tab tab--fab" type="button" data-target="checkin" aria-label="打卡">
+        <span class="fab"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg></span>
+        <span>打卡</span>
+      </button>
+      <button class="tab" type="button" data-target="wishlist">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 20s-7-4.4-7-10a4 4 0 0 1 7-2.6A4 4 0 0 1 19 10c0 5.6-7 10-7 10z"/></svg>
+        <span>想去</span>
+      </button>
+      <button class="tab" type="button" data-target="mine">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="8" r="3.6"/><path d="M4.5 21c0-4 3.4-6 7.5-6s7.5 2 7.5 6"/></svg>
+        <span>我的</span>
+      </button>
+    </nav>
+
+    <div class="sheet-layer" id="checkin-sheet">
+      <div class="sheet-backdrop" data-dismiss></div>
+      <div class="sheet" role="dialog" aria-modal="true" aria-labelledby="checkin-title" tabindex="-1">
+        <div class="sheet-grabber"></div>
+        <p class="sheet-kicker">地点 · 影像 · 体验</p>
+        <h2 id="checkin-title">记录这一刻</h2>
+        <label class="field-label" for="ci-loc">地点</label>
+        <input class="field" id="ci-loc" type="text" maxlength="12" placeholder="搜索或输入地点" autocomplete="off" enterkeyhint="next">
+        <div class="chip-row" id="ci-chips">
+          <button class="chip" type="button" data-loc="此刻">此刻</button>
+          <button class="chip" type="button" data-loc="苏州">苏州</button>
+          <button class="chip" type="button" data-loc="重庆">重庆</button>
+          <button class="chip" type="button" data-loc="敦煌">敦煌</button>
+        </div>
+        <span class="field-label" id="ci-photos">挑一帧颜色</span>
+        <div class="photo-grid" role="group" aria-labelledby="ci-photos">
+          <button class="photo-pick grad-rain" type="button" data-photo="grad-rain" aria-pressed="true"><span>烟雨</span></button>
+          <button class="photo-pick grad-lake" type="button" data-photo="grad-lake" aria-pressed="false"><span>湖色</span></button>
+          <button class="photo-pick grad-sea" type="button" data-photo="grad-sea" aria-pressed="false"><span>海风</span></button>
+          <button class="photo-pick grad-night" type="button" data-photo="grad-night" aria-pressed="false"><span>夜色</span></button>
+          <button class="photo-pick grad-sand" type="button" data-photo="grad-sand" aria-pressed="false"><span>大漠</span></button>
+          <button class="photo-pick grad-snow" type="button" data-photo="grad-snow" aria-pressed="false"><span>雪线</span></button>
+        </div>
+        <span class="field-label">盖章样式</span>
+        <div class="stamp-picker" id="ci-stamps" role="group" aria-label="盖章样式">
+          <button class="stamp-pick" type="button" data-mark="mountain" aria-pressed="true" aria-label="山峰"><svg viewBox="0 0 96 96" aria-hidden="true"><circle cx="48" cy="48" r="44" fill="none" stroke="currentColor" stroke-width="3"/><circle cx="48" cy="48" r="36" fill="none" stroke="currentColor" stroke-width="1.4" stroke-dasharray="3 2"/><g fill="currentColor"><path d="M28 44l10-14 6 8 4-6 8 12z"/><path d="M34 44h28v3H34z"/></g></svg></button>
+          <button class="stamp-pick" type="button" data-mark="water" aria-pressed="false" aria-label="水波"><svg viewBox="0 0 96 96" aria-hidden="true"><circle cx="48" cy="48" r="44" fill="none" stroke="currentColor" stroke-width="3"/><circle cx="48" cy="48" r="36" fill="none" stroke="currentColor" stroke-width="1.4" stroke-dasharray="3 2"/><path fill="currentColor" d="M28 40c4-4 8-4 12 0s8 4 12 0v7c-4-4-8-4-12 0s-8 4-12 0z"/></svg></button>
+          <button class="stamp-pick" type="button" data-mark="city" aria-pressed="false" aria-label="城阙"><svg viewBox="0 0 96 96" aria-hidden="true"><circle cx="48" cy="48" r="44" fill="none" stroke="currentColor" stroke-width="3"/><circle cx="48" cy="48" r="36" fill="none" stroke="currentColor" stroke-width="1.4" stroke-dasharray="3 2"/><g fill="currentColor"><path d="M34 44h28v3H34z"/><path d="M38 47v-6h4v6M54 47v-6h4v6M48 39V32l-6 3h12z"/></g></svg></button>
+          <button class="stamp-pick" type="button" data-mark="sea" aria-pressed="false" aria-label="海浪"><svg viewBox="0 0 96 96" aria-hidden="true"><circle cx="48" cy="48" r="44" fill="none" stroke="currentColor" stroke-width="3"/><circle cx="48" cy="48" r="36" fill="none" stroke="currentColor" stroke-width="1.4" stroke-dasharray="3 2"/><path fill="currentColor" d="M30 42c4-5 8-5 12 0s8 5 12 0v4c-4-5-8-5-12 0s-8 5-12 0z"/></svg></button>
+        </div>
+        <span class="field-label" id="ci-score">这一程几分，不选也可以</span>
+        <div class="stars" role="radiogroup" aria-labelledby="ci-score">
+          <button class="star" type="button" role="radio" data-star="1" aria-checked="false" aria-label="1 分"><svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="m12 3 2.7 5.5 6.1.9-4.4 4.3 1 6.1L12 16.8 6.6 19.8l1-6.1L3.2 9.4l6.1-.9L12 3z"/></svg></button>
+          <button class="star" type="button" role="radio" data-star="2" aria-checked="false" aria-label="2 分"><svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="m12 3 2.7 5.5 6.1.9-4.4 4.3 1 6.1L12 16.8 6.6 19.8l1-6.1L3.2 9.4l6.1-.9L12 3z"/></svg></button>
+          <button class="star" type="button" role="radio" data-star="3" aria-checked="false" aria-label="3 分"><svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="m12 3 2.7 5.5 6.1.9-4.4 4.3 1 6.1L12 16.8 6.6 19.8l1-6.1L3.2 9.4l6.1-.9L12 3z"/></svg></button>
+          <button class="star" type="button" role="radio" data-star="4" aria-checked="false" aria-label="4 分"><svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="m12 3 2.7 5.5 6.1.9-4.4 4.3 1 6.1L12 16.8 6.6 19.8l1-6.1L3.2 9.4l6.1-.9L12 3z"/></svg></button>
+          <button class="star" type="button" role="radio" data-star="5" aria-checked="false" aria-label="5 分"><svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="m12 3 2.7 5.5 6.1.9-4.4 4.3 1 6.1L12 16.8 6.6 19.8l1-6.1L3.2 9.4l6.1-.9L12 3z"/></svg></button>
+        </div>
+        <label class="field-label" for="ci-note">写下体验</label>
+        <textarea class="field" id="ci-note" maxlength="80" placeholder="这一刻想留住的……" rows="3"></textarea>
+        <div class="sheet-actions">
+          <button class="btn btn--plain" type="button" data-dismiss>取消</button>
+          <button class="btn btn--prominent" type="button" id="ci-save">保存打卡</button>
+        </div>
+      </div>
+    </div>
+
+    <div class="sheet-layer" id="cover-sheet">
+      <div class="sheet-backdrop" data-dismiss></div>
+      <div class="sheet" role="dialog" aria-modal="true" aria-labelledby="cover-title" tabindex="-1">
+        <div class="sheet-grabber"></div>
+        <h2 id="cover-title">护照封面颜色</h2>
+        <p class="sheet-hint">选一个喜欢的封面。烫金压印会留着。</p>
+        <div class="swatch-grid" id="swatch-grid"></div>
+        <div class="sheet-actions">
+          <button class="btn btn--prominent" type="button" data-dismiss>完成</button>
+        </div>
+      </div>
+    </div>
+
+    <div class="sheet-layer" id="detail-sheet">
+      <div class="sheet-backdrop" data-dismiss></div>
+      <div class="sheet" role="dialog" aria-modal="true" aria-label="详情" tabindex="-1">
+        <div class="sheet-grabber"></div>
+        <div id="detail-content"></div>
+        <div class="sheet-actions">
+          <button class="btn btn--plain" type="button" data-dismiss>关闭</button>
+          <button class="btn btn--prominent" type="button" id="detail-action" hidden>查看</button>
+        </div>
+      </div>
+    </div>
+
+    <div class="ceremony" id="ceremony" aria-hidden="true">
+      <div class="ceremony__stamp" id="ceremony-stamp"></div>
+      <p class="ceremony__caption" id="ceremony-caption"></p>
+    </div>
+    <div class="toast" id="toast" role="status" aria-live="polite"></div>
+  </div>
+</div>
+
+<script>
+const MARKS = {
+  mountain: '<path d="M28 44l10-14 6 8 4-6 8 12z"/><path d="M34 44h28v3H34z"/>',
+  water: '<path d="M28 40c4-4 8-4 12 0s8 4 12 0v7c-4-4-8-4-12 0s-8 4-12 0z"/>',
+  city: '<path d="M34 44h28v3H34z"/><path d="M38 47v-6h4v6M54 47v-6h4v6M48 39V32l-6 3h12z"/>',
+  sea: '<path d="M30 42c4-5 8-5 12 0s8 5 12 0v4c-4-5-8-5-12 0s-8 5-12 0z"/>'
+};
+const ICONS = {
+  postcard: '<svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M4 6h16v13H4zM4 6l8-4 8 4"/><path d="M8 21v-5h8v5"/></svg>',
+  mountain: '<svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M3 17l6-9 4 6 3-4 5 7z"/></svg>',
+  sea: '<svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M3 13c2-2 4-2 6 0s4 2 6 0 4-2 6 0v4c-2-2-4-2-6 0s-4 2-6 0-4-2-6 0z"/></svg>',
+  city: '<svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M5 20V9l7-5 7 5v11H5zm4-2h2v-3H9v3zm4 0h2v-3h-2v3z"/></svg>'
+};
+const PHOTOS = ['grad-rain', 'grad-lake', 'grad-sea', 'grad-night', 'grad-sand', 'grad-snow'];
+const PROVINCE_OF = {
+  杭州: '浙江', 成都: '四川', 北京: '北京', 大理: '云南', 厦门: '福建', 西安: '陕西',
+  苏州: '江苏', 乌镇: '浙江', 丽江: '云南', 平遥: '山西', 凤凰: '湖南', 黄姚: '广西',
+  三亚: '海南', 青岛: '山东', 大连: '辽宁', 北海: '广西', 舟山: '浙江',
+  重庆: '重庆', 敦煌: '甘肃', 南京: '江苏', 婺源: '江西', 本溪: '辽宁', 喀纳斯: '新疆',
+  阿坝: '四川', 香山: '北京', 珠峰大本营: '西藏', 四川: '四川', 新疆: '新疆'
+};
+const THEMES = {
+  sea: { title: '去看海', desc: '海风、沙滩和日落，把每一片海都收进图鉴。', items: ['三亚 · 亚龙湾', '青岛 · 栈桥', '大连 · 金石滩', '厦门 · 鼓浪屿', '北海 · 银滩', '舟山 · 东极岛'] },
+  town: { title: '逛古镇', desc: '青石板路和旧屋檐，慢慢走才有味道。', items: ['苏州 · 周庄', '乌镇 · 西栅', '丽江 · 束河', '平遥 · 古城', '凤凰 · 古城', '黄姚 · 古镇'] },
+  snow: { title: '上雪山', desc: '登高望远，把雪山装进眼睛。', items: ['丽江 · 玉龙雪山', '阿坝 · 四姑娘山', '珠峰大本营', '四川 · 贡嘎'] },
+  maple: { title: '赏秋色', desc: '层林尽染的日子，适合慢慢走。', items: ['北京 · 香山', '南京 · 栖霞山', '婺源 · 篁岭', '本溪 · 关门山', '新疆 · 喀纳斯'] }
+};
+const COVER_COLORS = [
+  { id: 'navy', name: '藏青', hi: '#1D3D5E', mid: '#16324E', lo: '#0E2338' },
+  { id: 'green', name: '墨绿', hi: '#2A4A3A', mid: '#1E3A2A', lo: '#122419' },
+  { id: 'wine', name: '酒红', hi: '#6E2C3C', mid: '#5A1F2A', lo: '#3A1218' },
+  { id: 'black', name: '玄黑', hi: '#34343C', mid: '#1A1A1E', lo: '#0C0C0E' },
+  { id: 'brown', name: '深棕', hi: '#5C3C28', mid: '#4A2E1E', lo: '#2E1A10' },
+  { id: 'purple', name: '墨紫', hi: '#4C3A5A', mid: '#3A2A4A', lo: '#241930' }
+];
+
+let stamps = [
+  { id: 'hz', city: '杭州', ym: '2026 · 05', mark: 'water', rot: -5, note: '雨后的苏堤没什么人，慢慢走了一下午。' },
+  { id: 'cd', city: '成都', ym: '2025 · 10', mark: 'city', rot: 3, note: '雾还没散，火锅已经开了。' },
+  { id: 'bj', city: '北京', ym: '2025 · 06', mark: 'city', rot: -2, note: '宫墙被晒得发暖，鸽子从广场飞过。' },
+  { id: 'dl', city: '大理', ym: '2025 · 03', mark: 'mountain', rot: 4, note: '骑着小电驴环洱海，风很大，天很蓝。' },
+  { id: 'xm', city: '厦门', ym: '2024 · 09', mark: 'sea', rot: -4, note: '海风里带着咸味，适合发呆。' },
+  { id: 'xa', city: '西安', ym: '2024 · 04', mark: 'city', rot: 2, note: '在城墙上骑了一圈，风是干的。' }
+];
+let memories = [
+  { id: 'mhz', city: '杭州', title: '杭州 · 西湖', grad: 'grad-rain', icon: 'postcard', tag: '城市漫步', year: '2026', ymLabel: '5月', meta: '2026 年 5 月 · 6 张照片', note: '雨后的苏堤没什么人，慢慢走了一下午。', rating: 5, ticket: { kind: '高铁票', title: '上海虹桥 → 杭州东', meta: '2026.05.02 · 二等座', code: 'G7385' } },
+  { id: 'mcd', city: '成都', title: '成都 · 宽窄巷', grad: 'grad-city', icon: 'city', tag: '市井', year: '2025', ymLabel: '10月', meta: '2025 年 10 月 · 8 张照片', note: '雾还没散，火锅已经开了。', rating: 5, ticket: { kind: '机票', title: '北京首都 → 成都双流', meta: '2025.10.18 · 经济舱', code: 'CA4107' } },
+  { id: 'mbj', city: '北京', title: '北京 · 故宫', grad: 'grad-sand', icon: 'city', tag: '城与墙', year: '2025', ymLabel: '6月', meta: '2025 年 6 月 · 9 张照片', note: '宫墙被晒得发暖，鸽子从广场飞过。', rating: 4, ticket: { kind: '门票', title: '故宫博物院', meta: '2025.06.11 · 珍宝馆', code: 'GUGONG' } },
+  { id: 'mdl', city: '大理', title: '大理 · 苍山洱海', grad: 'grad-lake', icon: 'mountain', tag: '自然风光', year: '2025', ymLabel: '3月', meta: '2025 年 3 月 · 12 张照片', note: '骑着小电驴环洱海，风很大，天很蓝。', rating: 5, ticket: { kind: '游船', title: '洱海 · 东岸', meta: '2025.03.08 · 半日', code: 'ERHAI' } },
+  { id: 'mxm', city: '厦门', title: '厦门 · 鼓浪屿', grad: 'grad-sea', icon: 'sea', tag: '海岛', year: '2024', ymLabel: '9月', meta: '2024 年 9 月 · 9 张照片', note: '海风里带着咸味，适合发呆。', rating: 4, ticket: { kind: '轮渡', title: '厦门 → 鼓浪屿', meta: '2024.09.21 · 往返', code: 'FERRY' } },
+  { id: 'mxa', city: '西安', title: '西安 · 城墙', grad: 'grad-city', icon: 'city', tag: '城与墙', year: '2024', ymLabel: '4月', meta: '2024 年 4 月 · 5 张照片', note: '在城墙上骑了一圈，风是干的。', rating: 5, ticket: { kind: '门票', title: '城墙 · 自行车', meta: '2024.04.16 · 骑完一圈', code: 'WALL' } }
+];
+let wishes = [
+  { id: 'sz', title: '苏州 · 拙政园', tag: '园林', desc: '江南园林的代表作，一步一景。', done: false },
+  { id: 'cq', title: '重庆 · 洪崖洞', tag: '夜景', desc: '夜里整座楼都亮着，像挂在山上。', done: false },
+  { id: 'dh', title: '敦煌 · 莫高窟', tag: '壁画', desc: '千年的颜色，还在风沙里。', done: false }
+];
+const state = {
+  goal: 18,
+  nextAt: 9,
+  badges: 3,
+  coastal: false,
+  photo: 'grad-rain',
+  rating: 0,
+  mark: 'mountain',
+  visited: new Set(stamps.map(s => s.city))
+};
+const savedThemes = new Set();
+let pendingSpot = '';
+let saving = false;
+let toastTimer = 0;
+let ceremonyTimer = 0;
+let ceremonyDone = null;
+let sheetPushed = 0;
+let ignorePop = false;
+let lastFocus = null;
+let paintedOnce = false;
+
+const phone = document.getElementById('phone');
+const app = document.getElementById('app');
+const checkinSheet = document.getElementById('checkin-sheet');
+const coverSheet = document.getElementById('cover-sheet');
+const detailSheet = document.getElementById('detail-sheet');
+const locInput = document.getElementById('ci-loc');
+const noteInput = document.getElementById('ci-note');
+const saveBtn = document.getElementById('ci-save');
+
+function esc(s) {
+  return String(s == null ? '' : s).replace(/[&<>"']/g, ch => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[ch]));
+}
+function splitPlace(title) {
+  const parts = String(title).split('·').map(part => part.trim()).filter(Boolean);
+  return { city: parts[0] || '', spot: parts[1] || '' };
+}
+function nowParts() {
+  const d = new Date();
+  const y = d.getFullYear();
+  const m = String(d.getMonth() + 1).padStart(2, '0');
+  const day = String(d.getDate()).padStart(2, '0');
+  return { y, m, day, year: String(y), ym: y + ' · ' + m };
+}
+function scrollWithin(scroller, el) {
+  if (!scroller || !el) return;
+  let pad = 12;
+  if (scroller.id === 'app') {
+    const bar = document.querySelector('.statusbar');
+    if (bar && getComputedStyle(bar).display !== 'none') pad = bar.offsetHeight + 8;
+  }
+  const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const top = el.getBoundingClientRect().top - scroller.getBoundingClientRect().top + scroller.scrollTop - pad;
+  scroller.scrollTo({ top: Math.max(0, top), behavior: reduce ? 'auto' : 'smooth' });
+}
+function toast(msg) {
+  const el = document.getElementById('toast');
+  el.textContent = msg;
+  el.classList.add('is-show');
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => el.classList.remove('is-show'), 2400);
+}
+function stampSVG(s, rot) {
+  const angle = rot == null ? (s.rot || 0) : rot;
+  const len = [...s.city].length;
+  const size = len >= 5 ? 11 : len >= 4 ? 12.5 : 15;
+  const cls = 'stamp' + (s.ghost ? ' stamp--locked' : '') + (s.badge ? ' stamp--badge' : '');
+  return '<svg class="' + cls + '" viewBox="0 0 96 96" style="transform:rotate(' + angle + 'deg)" aria-hidden="true">' +
+    '<circle class="ring-o" cx="48" cy="48" r="44"/><circle class="ring-i" cx="48" cy="48" r="36"/>' +
+    '<g class="mark">' + (MARKS[s.mark] || MARKS.mountain) + '</g>' +
+    '<text class="city" x="48" y="66" style="font-size:' + size + 'px">' + esc(s.city) + '</text>' +
+    '<text class="date" x="48" y="78">' + esc(s.ym) + '</text></svg>';
+}
+function teaserSVG() {
+  const left = Math.max(0, state.nextAt - state.visited.size);
+  return '<svg class="stamp stamp--locked" viewBox="0 0 96 96" aria-hidden="true">' +
+    '<circle class="ring-o" cx="48" cy="48" r="44"/><circle class="ring-i" cx="48" cy="48" r="36" stroke-dasharray="4 4"/>' +
+    '<text class="city" x="48" y="56" style="font-size:13px">沿海线</text>' +
+    '<text class="date" x="48" y="70">再集 ' + left + ' 城</text></svg>';
+}
+
+function renderStats() {
+  const cities = state.visited.size;
+  const prov = [];
+  [...stamps].reverse().forEach(s => {
+    if (s.badge) return;
+    const name = PROVINCE_OF[s.city];
+    if (name && !prov.includes(name)) prov.push(name);
+  });
+  document.getElementById('count-city').textContent = cities;
+  document.getElementById('count-prov').textContent = prov.length;
+  document.getElementById('count-badge').textContent = state.badges;
+  document.getElementById('fig-city').textContent = cities;
+  document.getElementById('fig-prov').textContent = prov.length;
+  document.getElementById('fig-badge').textContent = state.badges;
+  document.getElementById('progress-text').textContent = cities + ' / ' + state.goal + ' 城';
+  const left = state.nextAt - cities;
+  document.getElementById('progress-hint').textContent = state.coastal
+    ? '「沿海线」徽章已收入护照'
+    : '再集 ' + left + ' 城，解锁「沿海线」主题徽章';
+  const bar = document.getElementById('progress-fill');
+  const pct = Math.min(100, (cities / state.goal) * 100);
+  if (!paintedOnce) {
+    paintedOnce = true;
+    bar.style.width = '0%';
+    void bar.offsetWidth;
+  }
+  bar.style.width = pct + '%';
+  bar.parentElement.setAttribute('aria-valuenow', String(cities));
+  bar.parentElement.setAttribute('aria-valuemax', String(state.goal));
+  const visits = stamps.filter(s => !s.badge).length;
+  document.getElementById('profile-sub').textContent = '落章 ' + visits + ' 次 · 编号 YJ-2024-0812';
+  document.getElementById('province-row').innerHTML = prov.map(name => '<span class="province-chip">' + esc(name) + '</span>').join('');
+  Object.entries(THEMES).forEach(([id, theme]) => {
+    const been = theme.items.filter(item => state.visited.has(splitPlace(item).city)).length;
+    const node = document.querySelector('[data-theme-count="' + id + '"]');
+    if (node) node.textContent = '已去 ' + been + ' / ' + theme.items.length;
+  });
+}
+function renderStamps(highlightId) {
+  const cards = stamps.map(s =>
+    '<button class="stamp-card glass-card' + (s.id === highlightId ? ' stamp-card--new' : '') + '" type="button" data-stamp="' + esc(s.id) + '" aria-label="' + esc(s.city + ' ' + s.ym) + '">' + stampSVG(s) + '</button>'
+  ).join('');
+  const ghost = state.coastal ? '' :
+    '<button class="stamp-card glass-card stamp-card--ghost" type="button" data-stamp="coastal" aria-label="沿海线徽章，还差 ' + (state.nextAt - state.visited.size) + ' 城">' + teaserSVG() + '</button>';
+  document.getElementById('stamp-grid').innerHTML = cards + ghost;
+}
+function renderMemories() {
+  let year = '';
+  let timeline = '';
+  memories.forEach(m => {
+    if (m.year !== year) {
+      year = m.year;
+      timeline += '<div class="tl-year">' + esc(year) + '</div>';
+    }
+    timeline += '<button class="tl-item glass-card" type="button" data-memory="' + esc(m.id) + '">' +
+      '<span class="tl-date">' + esc(m.ymLabel) + '</span><span class="tl-title">' + esc(m.title) + '</span><span class="tl-note">' + esc(m.note) + '</span></button>';
+  });
+  document.getElementById('timeline').innerHTML = timeline;
+  document.getElementById('postcard-list').innerHTML = memories.map(m =>
+    '<button class="postcard glass-card" type="button" data-memory="' + esc(m.id) + '">' +
+      '<span class="postcard__img ' + m.grad + '">' + (ICONS[m.icon] || ICONS.postcard) + '</span>' +
+      '<span class="postcard__body"><span class="postcard__mini">' + stampSVG({ city: m.city, ym: m.ymLabel, mark: 'water', rot: -4 }) + '</span>' +
+      '<span class="postcard__title">' + esc(m.title) + '</span><span class="meta">' + esc(m.meta) + '</span><span class="note">' + esc(m.note) + '</span></span></button>'
+  ).join('');
+  document.getElementById('ticket-list').innerHTML = memories.map(m =>
+    '<button class="ticket glass-card" type="button" data-memory="' + esc(m.id) + '">' +
+      '<span class="ticket__main"><span class="ticket__kind">' + esc(m.ticket.kind) + '</span>' +
+      '<span class="ticket__title">' + esc(m.ticket.title) + '</span><span class="ticket__meta">' + esc(m.ticket.meta) + '</span></span>' +
+      '<span class="ticket__stub"><span class="ticket__code">' + esc(m.ticket.code) + '</span><span class="ticket__mini">' + esc(m.city) + '</span></span></button>'
+  ).join('');
+}
+function renderWishlist() {
+  const box = document.getElementById('wishlist');
+  const empty = document.getElementById('wish-empty');
+  const ordered = [...wishes.filter(w => !w.done), ...wishes.filter(w => w.done)];
+  box.hidden = ordered.length === 0;
+  empty.hidden = ordered.length !== 0;
+  box.innerHTML = ordered.map(w =>
+    '<button class="list-row' + (w.done ? ' is-done' : '') + '" type="button" data-wish="' + esc(w.id) + '">' +
+      '<span class="list-row__text"><span>' + esc(w.title) + '</span><small>' + esc(w.again && !w.done ? '想再去 · ' + w.tag : w.tag) + '</small></span>' +
+      (w.done ? '<span class="pill">已盖章</span>' : '<span class="chevron" aria-hidden="true">›</span>') + '</button>'
+  ).join('');
+}
+function renderPreview() {
+  const city = locInput.value.trim() || '下一枚';
+  const ghost = city === '下一枚';
+  document.getElementById('checkin-preview').innerHTML = stampSVG({
+    city, ym: ghost ? '待落章' : nowParts().ym, mark: state.mark, ghost
+  }, -6);
+}
+function renderAll() {
+  renderStats();
+  renderStamps(null);
+  renderMemories();
+  renderWishlist();
+  renderPreview();
+}
+
+function activate(target) {
+  document.querySelectorAll('.screen').forEach(s => s.classList.toggle('is-active', s.dataset.screen === target));
+  document.querySelectorAll('.tab').forEach(t => {
+    if (t.dataset.target === target) t.setAttribute('aria-current', 'page');
+    else t.removeAttribute('aria-current');
+  });
+  app.scrollTop = 0;
+}
+function showMemoryView(name) {
+  document.querySelectorAll('[data-memview]').forEach(view => {
+    const on = view.dataset.memview === name;
+    view.classList.toggle('is-active', on);
+    view.hidden = !on;
+  });
+  document.querySelectorAll('.segmented [data-view]').forEach(btn => {
+    btn.setAttribute('aria-selected', String(btn.dataset.view === name));
+  });
+}
+function openLayer(el) {
+  const current = document.querySelector('.sheet-layer.is-open');
+  if (!current) lastFocus = document.activeElement;
+  document.querySelectorAll('.sheet-layer.is-open').forEach(s => s.classList.remove('is-open'));
+  el.classList.add('is-open');
+  phone.classList.add('is-locked');
+  if (!sheetPushed) {
+    try { history.pushState({ sheet: 1 }, ''); sheetPushed = 1; } catch (err) {}
+  }
+  const scroller = el.querySelector('.sheet');
+  if (scroller) scroller.scrollTop = 0;
+  scroller && scroller.focus();
+}
+function closeLayers(fromPop) {
+  const any = document.querySelector('.sheet-layer.is-open');
+  document.querySelectorAll('.sheet-layer.is-open').forEach(s => s.classList.remove('is-open'));
+  phone.classList.remove('is-locked');
+  if (any && !fromPop && sheetPushed) {
+    sheetPushed = 0;
+    ignorePop = true;
+    try { history.back(); } catch (err) { ignorePop = false; }
+  } else if (fromPop) sheetPushed = 0;
+  if (lastFocus && lastFocus.focus) { try { lastFocus.focus(); } catch (err) {} }
+}
+function openDetail(html, label, fn) {
+  document.getElementById('detail-content').innerHTML = html;
+  const btn = document.getElementById('detail-action');
+  if (!label) {
+    btn.hidden = true;
+    btn.onclick = null;
+  } else {
+    btn.hidden = false;
+    btn.textContent = label;
+    btn.onclick = () => { if (fn) fn(); };
+  }
+  openLayer(detailSheet);
+}
+function openCheckin(opts) {
+  opts = opts || {};
+  pendingSpot = opts.spot || '';
+  if (opts.city) locInput.value = opts.city;
+  noteInput.placeholder = pendingSpot ? '关于' + pendingSpot + '，想留下的一句' : '这一刻想留住的……';
+  syncChips();
+  renderPreview();
+  openLayer(checkinSheet);
+  if (opts.focus) {
+    const field = document.getElementById(opts.focus);
+    requestAnimationFrame(() => scrollWithin(checkinSheet.querySelector('.sheet'), field));
+  }
+}
+
+function openPassport() {
+  const seals = stamps.map(s => '<div class="pass-seal"><b>' + esc(s.city) + '</b><span>' + esc(s.ym) + '</span></div>').join('');
+  openDetail(
+    '<p class="pass__kicker">私人护照 · 内页</p><h2>云游集章册</h2>' +
+    '<div class="pass__grid"><div><span>持有人</span><b>旅行者</b></div><div><span>编号</span><b>YJ-2024-0812</b></div>' +
+    '<div><span>签发</span><b>2024.03</b></div><div><span>已集</span><b>' + state.visited.size + ' 城</b></div></div>' +
+    '<h3 class="section-title">收录的章</h3><div class="pass__seals">' + seals + '</div>',
+    '去盖一枚新章',
+    () => openCheckin()
+  );
+}
+function openStamp(s) {
+  const mem = memories.find(m => m.city === s.city);
+  openDetail(
+    '<div class="stamp-hero">' + stampSVG(s, 0) + '</div><h2>' + esc(s.city) + '</h2><p class="detail-meta">' + esc(s.ym) + '</p><p class="detail-note">' + esc(s.note || '') + '</p>',
+    !s.badge && mem ? '看这页回忆' : '',
+    () => { if (mem) openMemory(mem.id); }
+  );
+}
+function openCoastal() {
+  const left = state.nextAt - state.visited.size;
+  const pending = wishes.filter(w => !w.done).length;
+  openDetail(
+    '<h2>沿海线</h2><p class="detail-note">集齐 ' + state.nextAt + ' 座城后点亮。现在 ' + state.visited.size + ' / ' + state.nextAt + '，还差 ' + left + ' 城。</p><p class="detail-meta">心愿单里还有 ' + pending + ' 站没走。苏州、重庆、敦煌，盖下去都算新的一城。</p>',
+    '去心愿单看看',
+    () => { closeLayers(false); activate('wishlist'); }
+  );
+}
+function openMemory(id) {
+  const m = memories.find(item => item.id === id);
+  if (!m) return;
+  const score = m.rating ? '<p class="detail-meta">这一程 ' + m.rating + ' 分</p>' : '';
+  openDetail(
+    '<div class="detail-hero ' + m.grad + '">' + (ICONS[m.icon] || ICONS.postcard) + '</div>' +
+    '<div class="film"><div class="' + m.grad + '"></div><div class="' + m.grad + '"></div><div class="' + m.grad + '"></div></div>' +
+    '<span class="detail-tag">' + esc(m.tag) + '</span><h2>' + esc(m.title) + '</h2><p class="detail-meta">' + esc(m.meta) + '</p>' +
+    score + '<p class="detail-note">' + esc(m.note) + '</p>',
+    '想再去一次',
+    () => {
+      const result = addWish(m.title, m.tag, true);
+      if (result === 'have') toast('已经在心愿单里');
+      else { toast('已放回心愿单，下次可以再盖一章'); closeLayers(false); }
+    }
+  );
+}
+function openTheme(id) {
+  const theme = THEMES[id];
+  if (!theme) return;
+  const been = theme.items.filter(item => state.visited.has(splitPlace(item).city)).length;
+  const rows = theme.items.map(item => {
+    const city = splitPlace(item).city;
+    if (state.visited.has(city)) return '<div class="list-row"><span>' + esc(item) + '</span><span class="pill">已集章</span></div>';
+    if (wishes.some(w => w.title === item && !w.done)) return '<div class="list-row"><span>' + esc(item) + '</span><span class="pill">在心愿单</span></div>';
+    return '<button class="list-row" type="button" data-add-wish="' + esc(item) + '" data-wish-tag="' + esc(theme.title) + '"><span>' + esc(item) + '</span><span class="pill pill--add">想去</span></button>';
+  }).join('');
+  openDetail(
+    '<h2>' + esc(theme.title) + '</h2><p class="detail-meta">' + esc(theme.desc) + '</p><p class="detail-meta">已去 ' + been + ' / ' + theme.items.length + '</p><div class="list glass-card detail-list">' + rows + '</div>',
+    savedThemes.has(id) ? '已收藏' : '收藏这个图鉴',
+    () => {
+      if (savedThemes.has(id)) { toast('这个图鉴已经收好了'); return; }
+      savedThemes.add(id);
+      const card = document.querySelector('[data-theme="' + id + '"]');
+      if (card) card.classList.add('is-saved');
+      toast('已收藏「' + theme.title + '」');
+      closeLayers(false);
+    }
+  );
+}
+function openWish(w) {
+  const place = splitPlace(w.title);
+  openDetail(
+    '<span class="detail-tag">' + esc(w.tag) + '</span><h2>' + esc(w.title) + '</h2><p class="detail-note">' + esc(w.desc) + '</p>',
+    w.done ? '再盖一章' : '去打卡',
+    () => openCheckin({ city: place.city, spot: place.spot })
+  );
+}
+function openInfo(kind) {
+  if (kind === 'badges') {
+    const items = [
+      ['初行者', '第一次把章盖进这本护照'],
+      ['海风', '到过厦门，海被收了进来'],
+      ['六省灯', '六个省份都被点亮']
+    ];
+    items.push(state.coastal ? ['沿海线', '九座城都盖进护照的那一天'] : ['沿海线', '还差 ' + (state.nextAt - state.visited.size) + ' 城点亮']);
+    openDetail('<h2>成就徽章</h2><p class="detail-meta">收在护照末页的几枚印。</p><div class="list glass-card detail-list">' +
+      items.map(item => '<div class="list-row"><span class="list-row__text"><span>' + item[0] + '</span><small>' + item[1] + '</small></span></div>').join('') + '</div>');
+    return;
+  }
+  if (kind === 'privacy') {
+    openDetail('<h2>隐私与可见性</h2><p class="detail-note">这本护照默认只有你自己能翻开。精确坐标留在这台设备上，不会上传。照片在离开相册前，会去掉里面的原始位置信息。</p><p class="detail-meta">定位只在你打开「定位自动打卡」之后才会用到。</p>');
+    return;
+  }
+  if (kind === 'about') {
+    openDetail('<h2>关于足迹</h2><p class="brand-slogan">步履赴云川，帧里藏山河</p><p class="detail-note">云游集章册把每一次抵达收成一枚章、一张明信片、一张可以再摸一摸的票据。这里不绘制地图，只留下你愿意记住的那一句。</p><p class="detail-meta">原型 · 2026</p>');
+    return;
+  }
+  if (kind === 'export') {
+    const lines = ['足迹 · 云游集章册', '持有人 旅行者', '已集 ' + state.visited.size + ' 城 · 徽章 ' + state.badges + ' 枚', ''].concat(
+      stamps.filter(s => !s.badge).map(s => s.city + '  ' + s.ym)
+    );
+    openDetail('<h2>数据导出与备份</h2><p class="detail-meta">这是目前这本护照的摘要，可以复制留底。</p><pre class="export-box" id="export-box">' + esc(lines.join('\n')) + '</pre>', '复制摘要', copySummary);
+  }
+}
+async function copySummary() {
+  const text = document.getElementById('export-box').textContent;
+  try {
+    await navigator.clipboard.writeText(text);
+    toast('摘要已复制');
+  } catch (err) {
+    toast('没能复制，可以长按上面的文字');
+  }
+}
+function addWish(title, tag, allowVisited) {
+  if (!allowVisited && state.visited.has(splitPlace(title).city)) return 'been';
+  if (wishes.some(w => w.title === title && !w.done)) return 'have';
+  wishes.unshift({ id: 'w' + Date.now(), title, tag: tag || '图鉴', desc: '先收着，走到的时候再盖章。', done: false, again: !!allowVisited });
+  renderWishlist();
+  return 'added';
+}
+function placeRowUpdate(btn, title) {
+  const row = document.createElement('div');
+  row.className = 'list-row';
+  row.innerHTML = '<span>' + esc(title) + '</span><span class="pill">在心愿单</span>';
+  btn.replaceWith(row);
+}
+
+function syncChips() {
+  const value = locInput.value.trim();
+  document.querySelectorAll('#ci-chips .chip').forEach(chip => chip.setAttribute('aria-pressed', String(chip.dataset.loc === value)));
+}
+function paintStars() {
+  document.querySelectorAll('.star').forEach(star => {
+    const n = Number(star.dataset.star);
+    star.classList.toggle('is-on', n <= state.rating);
+    star.setAttribute('aria-checked', String(n === state.rating && state.rating > 0));
+  });
+}
+function paintPhotos() {
+  document.querySelectorAll('[data-photo]').forEach(btn => btn.setAttribute('aria-pressed', String(btn.dataset.photo === state.photo)));
+}
+function playCeremony(city, svg, done) {
+  const layer = document.getElementById('ceremony');
+  document.getElementById('ceremony-stamp').innerHTML = svg;
+  document.getElementById('ceremony-caption').textContent = city;
+  layer.classList.add('is-on');
+  layer.setAttribute('aria-hidden', 'false');
+  ceremonyDone = done;
+  const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
+  clearTimeout(ceremonyTimer);
+  ceremonyTimer = setTimeout(finishCeremony, reduce ? 160 : 860);
+}
+function finishCeremony() {
+  if (!ceremonyDone) return;
+  clearTimeout(ceremonyTimer);
+  const done = ceremonyDone;
+  ceremonyDone = null;
+  const layer = document.getElementById('ceremony');
+  layer.classList.remove('is-on');
+  layer.setAttribute('aria-hidden', 'true');
+  done();
+}
+function saveCheckin() {
+  if (saving) return;
+  const city = locInput.value.trim().replace(/\s+/g, '');
+  if (!city) {
+    locInput.classList.add('field--invalid');
+    locInput.focus();
+    toast('先写下地点，再落章');
+    return;
+  }
+  saving = true;
+  saveBtn.disabled = true;
+  const noteRaw = noteInput.value.trim();
+  const t = nowParts();
+  const isNew = !state.visited.has(city);
+  if (isNew) state.visited.add(city);
+  const id = 's' + Date.now();
+  const spot = pendingSpot;
+  const mark = MARKS[state.mark] ? state.mark : 'mountain';
+  const photo = PHOTOS.includes(state.photo) ? state.photo : 'grad-rain';
+  stamps.unshift({
+    id, city, ym: t.ym, mark, rot: [-5, 3, -2, 4][stamps.length % 4],
+    note: noteRaw || (spot ? '到过' + spot + '。' : '这一页先留白。')
+  });
+  let unlocked = false;
+  if (!state.coastal && state.visited.size >= state.nextAt) {
+    state.coastal = true;
+    state.badges += 1;
+    unlocked = true;
+    stamps.splice(1, 0, { id: 'badge-coast', city: '沿海线', ym: '徽章', mark: 'sea', rot: 2, note: '九座城都盖进护照的那一天。', badge: true });
+  }
+  wishes.forEach(w => { if (!w.done && splitPlace(w.title).city === city) w.done = true; });
+  memories.unshift({
+    id: 'm' + Date.now(),
+    city,
+    title: spot ? city + ' · ' + spot : city + ' · 刚刚到过',
+    grad: photo,
+    icon: mark === 'mountain' ? 'mountain' : mark === 'city' ? 'city' : 'sea',
+    tag: spot ? '新的一页' : '刚刚落章',
+    year: t.year,
+    ymLabel: Number(t.m) + '月',
+    meta: t.y + ' 年 ' + Number(t.m) + ' 月' + (state.rating ? ' · ' + state.rating + ' 分' : '') + ' · 1 张照片',
+    note: noteRaw || (spot ? '到过' + spot + '。' : '这一页先留白。'),
+    rating: state.rating,
+    ticket: { kind: '纪念票', title: spot ? city + ' · ' + spot : city, meta: t.y + '.' + t.m + '.' + t.day + ' · 刚刚盖章', code: 'YJ' + t.m + t.day }
+  });
+  const message = unlocked ? '已盖下「' + city + '」，并点亮「沿海线」' : (isNew ? '已盖下「' + city + '」印章' : '「' + city + '」又盖了一枚');
+  locInput.value = '';
+  noteInput.value = '';
+  noteInput.placeholder = '这一刻想留住的……';
+  state.rating = 0;
+  pendingSpot = '';
+  paintStars();
+  syncChips();
+  renderPreview();
+  closeLayers(false);
+  playCeremony(city, stampSVG(stamps[0], 0), () => {
+    try {
+      renderAll();
+      activate('passport');
+      scrollWithin(app, document.getElementById('recent-head'));
+      const card = document.querySelector('[data-stamp="' + id + '"]');
+      if (card) card.classList.add('stamp-card--new');
+      toast(message);
+    } finally {
+      saving = false;
+      saveBtn.disabled = false;
+    }
+  });
+}
+
+function applyCoverColor(id) {
+  const color = COVER_COLORS.find(item => item.id === id) || COVER_COLORS[0];
+  const root = document.documentElement.style;
+  root.setProperty('--cover-hi', color.hi);
+  root.setProperty('--cover', color.mid);
+  root.setProperty('--cover-lo', color.lo);
+  document.querySelectorAll('.swatch').forEach(swatch => swatch.setAttribute('aria-pressed', String(swatch.dataset.color === color.id)));
+  try { localStorage.setItem('coverColor', color.id); } catch (err) {}
+}
+
+phone.addEventListener('click', e => {
+  if (e.target.closest('[data-dismiss]')) { closeLayers(false); return; }
+  const checkin = e.target.closest('[data-open-checkin]');
+  if (checkin) { openCheckin({ focus: checkin.dataset.focus || '' }); return; }
+  if (e.target.closest('[data-open-cover]')) { openLayer(coverSheet); return; }
+  if (e.target.closest('[data-open-passport]')) { openPassport(); return; }
+  const seg = e.target.closest('.segmented [data-view]');
+  if (seg) { showMemoryView(seg.dataset.view); return; }
+  const jump = e.target.closest('[data-goto]');
+  if (jump) {
+    activate(jump.dataset.goto);
+    if (jump.dataset.view) showMemoryView(jump.dataset.view);
+    if (jump.dataset.anchor) scrollWithin(app, document.getElementById(jump.dataset.anchor));
+    return;
+  }
+  const tab = e.target.closest('.tab');
+  if (tab) {
+    if (tab.classList.contains('tab--fab')) { activate('checkin'); openCheckin(); }
+    else { activate(tab.dataset.target); closeLayers(false); }
+    return;
+  }
+  const stampBtn = e.target.closest('[data-stamp]');
+  if (stampBtn) {
+    if (stampBtn.dataset.stamp === 'coastal') openCoastal();
+    else {
+      const found = stamps.find(s => s.id === stampBtn.dataset.stamp);
+      if (found) openStamp(found);
+    }
+    return;
+  }
+  const memoryBtn = e.target.closest('[data-memory]');
+  if (memoryBtn) { openMemory(memoryBtn.dataset.memory); return; }
+  const themeBtn = e.target.closest('[data-theme]');
+  if (themeBtn) { openTheme(themeBtn.dataset.theme); return; }
+  const wishBtn = e.target.closest('[data-wish]');
+  if (wishBtn) {
+    const wish = wishes.find(w => w.id === wishBtn.dataset.wish);
+    if (wish) openWish(wish);
+    return;
+  }
+  const info = e.target.closest('[data-info]');
+  if (info) { openInfo(info.dataset.info); return; }
+  const add = e.target.closest('[data-add-wish]');
+  if (add) {
+    const title = add.getAttribute('data-add-wish');
+    const result = addWish(title, add.dataset.wishTag || '图鉴');
+    if (result === 'added') { placeRowUpdate(add, title); toast('已放入心愿单'); }
+    else if (result === 'have') toast('已经在心愿单里');
+    else toast('这座城已经盖过章了');
+  }
+});
+
+document.querySelectorAll('#ci-chips .chip').forEach(chip => {
+  chip.addEventListener('click', () => {
+    locInput.value = chip.dataset.loc;
+    locInput.classList.remove('field--invalid');
+    syncChips();
+    renderPreview();
+  });
+});
+locInput.addEventListener('input', () => {
+  locInput.classList.remove('field--invalid');
+  syncChips();
+  renderPreview();
+});
+locInput.addEventListener('keydown', e => {
+  if (e.key === 'Enter') { e.preventDefault(); noteInput.focus(); }
+});
+document.querySelectorAll('[data-photo]').forEach(btn => {
+  btn.addEventListener('click', () => {
+    if (!PHOTOS.includes(btn.dataset.photo)) return;
+    state.photo = btn.dataset.photo;
+    paintPhotos();
+  });
+});
+document.querySelectorAll('#ci-stamps .stamp-pick').forEach(btn => {
+  btn.addEventListener('click', () => {
+    state.mark = btn.dataset.mark;
+    document.querySelectorAll('#ci-stamps .stamp-pick').forEach(item => item.setAttribute('aria-pressed', String(item === btn)));
+    renderPreview();
+  });
+});
+document.querySelectorAll('.star').forEach(star => {
+  star.addEventListener('click', () => {
+    const n = Number(star.dataset.star);
+    state.rating = state.rating === n ? 0 : n;
+    paintStars();
+  });
+});
+saveBtn.addEventListener('click', saveCheckin);
+
+document.addEventListener('keydown', e => {
+  if (e.key === 'Escape') {
+    if (ceremonyDone) { finishCeremony(); return; }
+    if (document.querySelector('.sheet-layer.is-open')) { e.preventDefault(); closeLayers(false); }
+    return;
+  }
+  if (e.key !== 'Tab') return;
+  const layer = document.querySelector('.sheet-layer.is-open');
+  if (!layer) return;
+  const sheet = layer.querySelector('.sheet');
+  const nodes = [...sheet.querySelectorAll('button, input, textarea')].filter(el => !el.disabled && !el.hidden && el.offsetParent !== null);
+  if (!nodes.length) return;
+  const first = nodes[0];
+  const last = nodes[nodes.length - 1];
+  if (!nodes.includes(document.activeElement)) {
+    e.preventDefault();
+    (e.shiftKey ? last : first).focus();
+    return;
+  }
+  if (e.shiftKey && document.activeElement === first) { e.preventDefault(); last.focus(); }
+  else if (!e.shiftKey && document.activeElement === last) { e.preventDefault(); first.focus(); }
+});
+window.addEventListener('popstate', () => {
+  if (ignorePop) { ignorePop = false; return; }
+  closeLayers(true);
+});
+
+const swatchGrid = document.getElementById('swatch-grid');
+COVER_COLORS.forEach(color => {
+  const btn = document.createElement('button');
+  btn.type = 'button';
+  btn.className = 'swatch';
+  btn.dataset.color = color.id;
+  btn.setAttribute('aria-pressed', 'false');
+  btn.innerHTML = '<span class="swatch__dot" style="--sw-hi:' + color.hi + ';--sw-lo:' + color.lo + '"></span><span class="swatch__label">' + color.name + '</span>';
+  btn.addEventListener('click', () => applyCoverColor(color.id));
+  swatchGrid.appendChild(btn);
+});
+let savedCover = null;
+try { savedCover = localStorage.getItem('coverColor'); } catch (err) {}
+applyCoverColor(savedCover || 'navy');
+
+['toggle-remind', 'toggle-autoloc'].forEach(id => {
+  const input = document.getElementById(id);
+  try { input.checked = localStorage.getItem(id) === '1'; } catch (err) {}
+  input.addEventListener('change', () => {
+    try { localStorage.setItem(id, input.checked ? '1' : '0'); } catch (err) {}
+    toast(input.checked ? input.dataset.on : input.dataset.off);
+  });
+});
+
+renderAll();
+</script>
+</body>
+</html>

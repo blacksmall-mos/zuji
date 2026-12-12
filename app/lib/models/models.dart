@@ -1,0 +1,426 @@
+import 'dart:math';
+
+import 'package:flutter/material.dart';
+
+/// 生成跨设备稳定 ID（时间戳微秒 + 随机后缀）。
+String genSyncId() =>
+    '${DateTime.now().microsecondsSinceEpoch}-${Random().nextInt(0xFFFFFF).toRadixString(16).padLeft(6, '0')}';
+
+/// 盖章样式（印章剪影：山/水/城/海 + 塔/食/雪/镇 + 自定义图片）。
+enum StampMark {
+  mountain,
+  water,
+  city,
+  sea,
+  temple,
+  food,
+  snow,
+  town,
+  custom,
+}
+
+/// 一枚旅行印章。
+class Stamp {
+  const Stamp({
+    required this.id,
+    required this.updatedAtMs,
+    required this.city,
+    required this.year,
+    required this.month,
+    this.day = 1,
+    required this.mark,
+    this.rot = 0,
+    this.note = '',
+    this.lat,
+    this.lng,
+    this.trip = '',
+    this.checkinId = '',
+    this.customMarkPath,
+    this.customColor,
+  });
+
+  /// 稳定 ID（云同步去重 / 合并用）。
+  final String id;
+
+  /// 最后修改时间（epoch 毫秒，last-write-wins 用）。
+  final int updatedAtMs;
+
+  final String city;
+  final int year;
+  final int month;
+
+  /// 打卡日（1–31）；旧数据缺省为 1。
+  final int day;
+  final StampMark mark;
+
+  /// 手盖时的自然旋转角（度），让每枚章角度略有不同。
+  final double rot;
+
+  /// 这枚章对应的回忆备注。
+  final String note;
+
+  /// 打卡时的经纬度（精确坐标仅存本地，合规）。
+  final double? lat;
+  final double? lng;
+
+  /// 这趟旅行的名字（回忆页按此分组；空则回退城市）。
+  final String trip;
+
+  /// 同一次打卡生成的明信片 ID（改正/删除时联动）。
+  final String checkinId;
+
+  /// 自定义印章图片路径（mark == custom 时使用；本地文件路径）。
+  final String? customMarkPath;
+
+  /// 自定义印泥色（ARGB；null 则用章形默认色）。
+  final int? customColor;
+
+  Map<String, dynamic> toJson() => {
+        'id': id,
+        'updatedAtMs': updatedAtMs,
+        'city': city,
+        'year': year,
+        'month': month,
+        'day': day,
+        'mark': mark.name,
+        'rot': rot,
+        'note': note,
+        'lat': lat,
+        'lng': lng,
+        'trip': trip,
+        'checkinId': checkinId,
+        'customMarkPath': customMarkPath,
+        'customColor': customColor,
+      };
+
+  factory Stamp.fromJson(Map<String, dynamic> j) => Stamp(
+        id: (j['id'] as String?) ?? genSyncId(),
+        updatedAtMs: (j['updatedAtMs'] as num?)?.toInt() ??
+            DateTime.now().millisecondsSinceEpoch,
+        city: j['city'] as String,
+        year: j['year'] as int,
+        month: j['month'] as int,
+        day: (j['day'] as num?)?.toInt() ?? 1,
+        mark: StampMark.values.asNameMap()[j['mark']] ?? StampMark.mountain,
+        rot: (j['rot'] as num?)?.toDouble() ?? 0,
+        note: (j['note'] as String?) ?? '',
+        lat: (j['lat'] as num?)?.toDouble(),
+        lng: (j['lng'] as num?)?.toDouble(),
+        trip: (j['trip'] as String?) ?? '',
+        checkinId: (j['checkinId'] as String?) ?? '',
+        customMarkPath: j['customMarkPath'] as String?,
+        customColor: (j['customColor'] as num?)?.toInt(),
+      );
+}
+
+/// 明信片插画类型。
+enum MemoryIcon { postcard, mountain, sea }
+
+/// 媒体类型：照片或视频。
+enum MediaKind { image, video }
+
+/// 一条本地媒体（照片 / 视频），路径在应用文档目录。
+class MediaItem {
+  const MediaItem({
+    required this.path,
+    required this.kind,
+    this.byteSize = 0,
+    this.thumbPath,
+  });
+
+  final String path;
+  final MediaKind kind;
+  final int byteSize;
+
+  /// 视频封面帧路径（视频专用；照片为 null）。
+  final String? thumbPath;
+
+  bool get isVideo => kind == MediaKind.video;
+  bool get isImage => kind == MediaKind.image;
+
+  Map<String, dynamic> toJson() => {
+        'path': path,
+        'kind': kind.name,
+        if (byteSize > 0) 'bytes': byteSize,
+        if (thumbPath != null) 'thumb': thumbPath,
+      };
+
+  factory MediaItem.fromJson(Map<String, dynamic> j) {
+    final kindName = j['kind'] as String?;
+    return MediaItem(
+      path: j['path'] as String? ?? '',
+      kind: kindName == 'video' ? MediaKind.video : MediaKind.image,
+      byteSize: (j['bytes'] as num?)?.toInt() ?? 0,
+      thumbPath: j['thumb'] as String?,
+    );
+  }
+
+  /// 从纯路径推断：扩展名是常见视频则视为视频。
+  factory MediaItem.fromPath(String path, {int byteSize = 0}) {
+    final lower = path.toLowerCase();
+    final video = lower.endsWith('.mp4') ||
+        lower.endsWith('.mov') ||
+        lower.endsWith('.m4v') ||
+        lower.endsWith('.webm') ||
+        lower.endsWith('.3gp');
+    return MediaItem(
+      path: path,
+      kind: video ? MediaKind.video : MediaKind.image,
+      byteSize: byteSize,
+    );
+  }
+}
+
+/// 一张明信片回忆。
+class Memory {
+  const Memory({
+    required this.id,
+    required this.updatedAtMs,
+    required this.title,
+    required this.tag,
+    required this.meta,
+    required this.note,
+    required this.icon,
+    this.media = const [],
+    this.trip = '',
+    this.checkinId = '',
+  });
+
+  final String id;
+  final int updatedAtMs;
+  final String title;
+  final String tag;
+  final String meta;
+  final String note;
+  final MemoryIcon icon;
+
+  /// 照片 + 视频（可多条；空则显示插画）。
+  final List<MediaItem> media;
+
+  /// 这趟旅行的名字（回忆页按此分组；空则回退城市）。
+  final String trip;
+
+  /// 同一次打卡生成的印章 ID（改正/删除时联动）。
+  final String checkinId;
+
+  /// 仅图片路径（兼容旧调用）。
+  List<String> get photoPaths =>
+      media.where((m) => m.isImage).map((m) => m.path).toList();
+
+  /// 封面：优先第一张照片，否则第一段视频路径。
+  String? get photoPath {
+    for (final m in media) {
+      if (m.isImage) return m.path;
+    }
+    return media.isEmpty ? null : media.first.path;
+  }
+
+  int get imageCount => media.where((m) => m.isImage).length;
+  int get videoCount => media.where((m) => m.isVideo).length;
+
+  Map<String, dynamic> toJson() => {
+        'id': id,
+        'updatedAtMs': updatedAtMs,
+        'title': title,
+        'tag': tag,
+        'meta': meta,
+        'note': note,
+        'icon': icon.name,
+        'media': media.map((e) => e.toJson()).toList(),
+        'trip': trip,
+        'checkinId': checkinId,
+        // 兼容旧字段
+        'photos': photoPaths,
+        if (photoPath != null) 'photo': photoPath,
+      };
+
+  factory Memory.fromJson(Map<String, dynamic> j) {
+    final mediaRaw = j['media'];
+    late final List<MediaItem> items;
+    if (mediaRaw is List && mediaRaw.isNotEmpty) {
+      items = mediaRaw
+          .whereType<Map>()
+          .map((e) => MediaItem.fromJson(Map<String, dynamic>.from(e)))
+          .where((e) => e.path.isNotEmpty)
+          .toList();
+    } else {
+      final raw = j['photos'];
+      final List<String> paths;
+      if (raw is List) {
+        paths = raw.whereType<String>().where((e) => e.isNotEmpty).toList();
+      } else {
+        final single = j['photo'] as String?;
+        paths = (single != null && single.isNotEmpty) ? [single] : const [];
+      }
+      items = paths.map(MediaItem.fromPath).toList();
+    }
+    return Memory(
+      id: (j['id'] as String?) ?? genSyncId(),
+      updatedAtMs: (j['updatedAtMs'] as num?)?.toInt() ??
+          DateTime.now().millisecondsSinceEpoch,
+      title: j['title'] as String,
+      tag: j['tag'] as String,
+      meta: j['meta'] as String,
+      note: j['note'] as String,
+      icon: MemoryIcon.values.asNameMap()[j['icon']] ?? MemoryIcon.postcard,
+      media: items,
+      trip: (j['trip'] as String?) ?? '',
+      checkinId: (j['checkinId'] as String?) ?? '',
+    );
+  }
+}
+
+/// 打卡草稿：写到一半先存进草稿箱，可增删改查。
+class CheckinDraft {
+  const CheckinDraft({
+    this.id = '',
+    this.savedAtMs = 0,
+    this.loc = '',
+    this.note = '',
+    this.mark = StampMark.mountain,
+    this.lat,
+    this.lng,
+    this.trip = '',
+    this.media = const [],
+    this.customMarkPath,
+    this.customColor,
+  });
+
+  final String id;
+  final int savedAtMs;
+  final String loc;
+  final String note;
+  final StampMark mark;
+  final double? lat;
+  final double? lng;
+  final String trip;
+  final List<MediaItem> media;
+  final String? customMarkPath;
+
+  /// 自定义印泥色（ARGB；null 则用章形默认色）。
+  final int? customColor;
+
+  bool get isEmpty =>
+      loc.trim().isEmpty &&
+      note.trim().isEmpty &&
+      lat == null &&
+      lng == null &&
+      media.isEmpty;
+
+  Map<String, dynamic> toJson() => {
+        'id': id,
+        'savedAtMs': savedAtMs,
+        'loc': loc,
+        'note': note,
+        'mark': mark.name,
+        'lat': lat,
+        'lng': lng,
+        'trip': trip,
+        'media': media.map((e) => e.toJson()).toList(),
+        'customMarkPath': customMarkPath,
+        'customColor': customColor,
+      };
+
+  factory CheckinDraft.fromJson(Map<String, dynamic> j) => CheckinDraft(
+        id: (j['id'] as String?) ?? '',
+        savedAtMs: (j['savedAtMs'] as num?)?.toInt() ?? 0,
+        loc: (j['loc'] as String?) ?? '',
+        note: (j['note'] as String?) ?? '',
+        mark: StampMark.values.asNameMap()[j['mark']] ?? StampMark.mountain,
+        lat: (j['lat'] as num?)?.toDouble(),
+        lng: (j['lng'] as num?)?.toDouble(),
+        trip: (j['trip'] as String?) ?? '',
+        customMarkPath: j['customMarkPath'] as String?,
+        customColor: (j['customColor'] as num?)?.toInt(),
+        media: ((j['media'] as List?) ?? const [])
+            .whereType<Map>()
+            .map((e) => MediaItem.fromJson(Map<String, dynamic>.from(e)))
+            .where((e) => e.path.isNotEmpty)
+            .toList(),
+      );
+}
+
+/// 图鉴主题（想去页）。
+class ThemeCollection {
+  const ThemeCollection({
+    this.id = '',
+    required this.title,
+    required this.desc,
+    required this.places,
+    this.updatedAtMs = 0,
+  });
+
+  final String id;
+  final String title;
+  final String desc;
+  final List<String> places;
+  final int updatedAtMs;
+
+  Map<String, dynamic> toJson() => {
+        'id': id,
+        'title': title,
+        'desc': desc,
+        'places': places,
+        'updatedAtMs': updatedAtMs,
+      };
+
+  factory ThemeCollection.fromJson(Map<String, dynamic> j) => ThemeCollection(
+        id: (j['id'] as String?) ?? '',
+        title: (j['title'] as String?) ?? '',
+        desc: (j['desc'] as String?) ?? '',
+        places: ((j['places'] as List?) ?? const [])
+            .whereType<String>()
+            .toList(),
+        updatedAtMs: (j['updatedAtMs'] as num?)?.toInt() ?? 0,
+      );
+}
+
+/// 心愿单目的地。
+class WishItem {
+  const WishItem({
+    this.id = '',
+    required this.title,
+    required this.tag,
+    required this.desc,
+    this.updatedAtMs = 0,
+  });
+
+  final String id;
+  final String title;
+  final String tag;
+  final String desc;
+  final int updatedAtMs;
+
+  Map<String, dynamic> toJson() => {
+        'id': id,
+        'title': title,
+        'tag': tag,
+        'desc': desc,
+        'updatedAtMs': updatedAtMs,
+      };
+
+  factory WishItem.fromJson(Map<String, dynamic> j) => WishItem(
+        id: (j['id'] as String?) ?? '',
+        title: (j['title'] as String?) ?? '',
+        tag: (j['tag'] as String?) ?? '',
+        desc: (j['desc'] as String?) ?? '',
+        updatedAtMs: (j['updatedAtMs'] as num?)?.toInt() ?? 0,
+      );
+}
+
+/// 护照封面配色。
+class CoverColor {
+  const CoverColor({
+    required this.id,
+    required this.name,
+    required this.hi,
+    required this.mid,
+    required this.lo,
+  });
+
+  final String id;
+  final String name;
+  final Color hi;
+  final Color mid;
+  final Color lo;
+}
