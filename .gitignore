@@ -3,3 +3,8 @@
 .workbuddy/
 ui.xml
 /*.png
+
+# 项目原始文档（不公开上传）
+overview.md
+旅游打卡APP_产品构思与技术架构方案.md
+app/windows/
