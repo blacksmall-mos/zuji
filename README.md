@@ -72,7 +72,13 @@ App 内「我的 → 云同步 → 服务器地址」填入 `http://你的服务
 
 ## 📷 界面预览
 
-（这里放 App 截图：护照封面、集章墙、回忆页、想去页）
+| 护照首页 | 集章墙 | 回忆 |
+|:---:|:---:|:---:|
+| ![护照首页](docs/screenshots/01-passport.jpg) | ![集章墙](docs/screenshots/02-stamps.jpg) | ![回忆](docs/screenshots/03-memories.jpg) |
+
+| 想去 | 我的 |
+|:---:|:---:|
+| ![想去](docs/screenshots/04-wishlist.jpg) | ![我的](docs/screenshots/05-profile.jpg) |
 
 ## 📄 License
 
