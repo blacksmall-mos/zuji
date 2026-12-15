@@ -9,7 +9,7 @@
 flutter pub get
 flutter run          # 安卓手机：开启开发者模式 + USB 调试后连接
 flutter analyze      # 静态检查（当前 0 error / 0 warning，仅弃用提示等 info）
-flutter test         # 单元测试 + 冒烟测试（44 通过 + 1 跳过；未启动本地服务端时跳过 HTTP 往返用例）
+flutter test         # 单元测试 + 冒烟测试（45 通过 + 1 跳过；未启动本地服务端时跳过 HTTP 往返用例）
 flutter build apk    # 调试打包（需 Android SDK）
 flutter build apk --release   # 客户本地版 APK（隐藏云同步入口）
 ```
