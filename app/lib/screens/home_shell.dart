@@ -31,6 +31,7 @@ class _HomeShellState extends State<HomeShell> {
   final AppState _appState = AppState();
   int _index = 0;
   bool _ready = false;
+  bool _splashDone = false;
 
   @override
   void initState() {
@@ -104,8 +105,13 @@ class _HomeShellState extends State<HomeShell> {
 
   @override
   Widget build(BuildContext context) {
-    if (!_ready) {
-      return const BrandSplash();
+    if (!_ready || !_splashDone) {
+      return BrandSplash(
+        onFinished: () {
+          if (!mounted) return;
+          setState(() => _splashDone = true);
+        },
+      );
     }
     return ListenableBuilder(
       listenable: _appState,
