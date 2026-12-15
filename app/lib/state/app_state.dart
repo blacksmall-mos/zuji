@@ -38,12 +38,14 @@ class AppState extends ChangeNotifier {
   static const _kServerUrl = 'zuji.serverUrl';
   static const _kServerToken = 'zuji.serverToken';
   static const _kDeleted = 'zuji.deleted';
+  static const _kReceipts = 'zuji.receipts';
 
   late CoverColor _coverColor;
   late List<Stamp> _stamps;
   late List<Memory> _memories;
   late List<WishItem> _wishlist;
   late List<ThemeCollection> _collections;
+  List<Receipt> _receipts = <Receipt>[];
   String _name = '旅行者';
   String _signature = '';
   String? _avatarPath;
@@ -62,6 +64,7 @@ class AppState extends ChangeNotifier {
   List<Memory> get memories => List.unmodifiable(_memories);
   List<WishItem> get wishlist => List.unmodifiable(_wishlist);
   List<ThemeCollection> get collections => List.unmodifiable(_collections);
+  List<Receipt> get receipts => List.unmodifiable(_receipts);
 
   /// 用户昵称。
   String get name => _name;
@@ -126,6 +129,20 @@ class AppState extends ChangeNotifier {
             .length;
       case 'foodie':
         return _stamps.any((s) => s.mark == StampMark.food) ? 1 : 0;
+      case 'snow':
+        return _stamps.any((s) => s.mark == StampMark.snow) ? 1 : 0;
+      case 'town':
+        return _stamps.any((s) => s.mark == StampMark.town) ? 1 : 0;
+      case 'five_peaks':
+        return _stamps
+            .where((s) => s.mark == StampMark.mountain)
+            .map((s) => s.city)
+            .toSet()
+            .length
+            .clamp(0, b.target)
+            .toInt();
+      case 'streak':
+        return longestStreakDays.clamp(0, b.target).toInt();
       case 'year_traveler':
         final year = DateTime.now().year;
         return _stamps
@@ -150,6 +167,31 @@ class AppState extends ChangeNotifier {
   int get badgeTotal => Seed.badges.length;
 
   int get coastalLeft => (Seed.coastalAt - cityCount).clamp(0, Seed.coastalAt);
+
+  /// 连续盖章的最长天数（按日期去重，从早到晚算连续自然日）。
+  int get longestStreakDays => longestStreak(_stamps);
+
+  /// 计算一组印章里最长的连续自然日天数。
+  static int longestStreak(Iterable<Stamp> stamps) {
+    final days = <int>{};
+    for (final s in stamps) {
+      final d = DateTime.utc(s.year, s.month, s.day);
+      days.add(d.millisecondsSinceEpoch ~/ Duration.millisecondsPerDay);
+    }
+    if (days.isEmpty) return 0;
+    final sorted = days.toList()..sort();
+    var best = 1;
+    var cur = 1;
+    for (var i = 1; i < sorted.length; i++) {
+      if (sorted[i] == sorted[i - 1] + 1) {
+        cur++;
+        if (cur > best) best = cur;
+      } else {
+        cur = 1;
+      }
+    }
+    return best;
+  }
 
   String get coastalHint => coastal
       ? '「${Seed.coastalTitle}」徽章已收入护照'
@@ -239,6 +281,14 @@ class AppState extends ChangeNotifier {
         _collections = (jsonDecode(colRaw) as List)
             .cast<Map<String, dynamic>>()
             .map(ThemeCollection.fromJson)
+            .toList();
+      }
+
+      final receiptsRaw = sp.getString(_kReceipts);
+      if (receiptsRaw != null) {
+        _receipts = (jsonDecode(receiptsRaw) as List)
+            .cast<Map<String, dynamic>>()
+            .map(Receipt.fromJson)
             .toList();
       }
 
@@ -586,6 +636,7 @@ class AppState extends ChangeNotifier {
         'avatarPath': _avatarPath,
         'wishlist': _wishlist.map((e) => e.toJson()).toList(),
         'collections': _collections.map((e) => e.toJson()).toList(),
+        'receipts': _receipts.map((e) => e.toJson()).toList(),
         'deleted': _deleted,
       };
 
@@ -616,6 +667,10 @@ class AppState extends ChangeNotifier {
         .whereType<Map>()
         .map((e) => ThemeCollection.fromJson(Map<String, dynamic>.from(e)))
         .toList();
+    _receipts = ((b['receipts'] as List?) ?? const [])
+        .whereType<Map>()
+        .map((e) => Receipt.fromJson(Map<String, dynamic>.from(e)))
+        .toList();
     final deletedRaw = b['deleted'];
     _deleted.clear();
     if (deletedRaw is Map) {
@@ -637,6 +692,8 @@ class AppState extends ChangeNotifier {
           _kWishlist, jsonEncode(_wishlist.map((e) => e.toJson()).toList())),
       sp.setString(_kCollections,
           jsonEncode(_collections.map((e) => e.toJson()).toList())),
+      sp.setString(
+          _kReceipts, jsonEncode(_receipts.map((e) => e.toJson()).toList())),
       sp.setString(_kDeleted, jsonEncode(_deleted)),
     ]);
     if (_coverImagePath == null) {
@@ -695,6 +752,9 @@ class AppState extends ChangeNotifier {
     }
     for (final s in _stamps) {
       add(s.customMarkPath);
+    }
+    for (final r in _receipts) {
+      add(r.imagePath);
     }
     add(_coverImagePath);
     add(_avatarPath);
@@ -800,6 +860,59 @@ class AppState extends ChangeNotifier {
     await _persistWishlist();
   }
 
+  /// 更新一条心愿（含本地行程规划）。
+  Future<void> updateWishItem(WishItem updated) async {
+    _wishlist = [
+      for (final w in _wishlist)
+        w.id == updated.id
+            ? updated.copyWith(updatedAtMs: DateTime.now().millisecondsSinceEpoch)
+            : w,
+    ];
+    notifyListeners();
+    await _persistWishlist();
+  }
+
+  /// 新增一张票据（插到最前）。
+  Future<void> addReceipt(Receipt receipt) async {
+    final r = receipt.id.isEmpty
+        ? Receipt(
+            id: genSyncId(),
+            updatedAtMs: DateTime.now().millisecondsSinceEpoch,
+            title: receipt.title,
+            category: receipt.category,
+            date: receipt.date,
+            note: receipt.note,
+            imagePath: receipt.imagePath,
+          )
+        : receipt;
+    _receipts = [r, ..._receipts];
+    notifyListeners();
+    await _persistReceipts();
+    await cleanupOrphanMedia();
+  }
+
+  /// 更新一张票据。
+  Future<void> updateReceipt(Receipt updated) async {
+    _receipts = [
+      for (final r in _receipts)
+        r.id == updated.id
+            ? updated.copyWith(
+                updatedAtMs: DateTime.now().millisecondsSinceEpoch)
+            : r,
+    ];
+    notifyListeners();
+    await _persistReceipts();
+    await cleanupOrphanMedia();
+  }
+
+  /// 删除一张票据。
+  Future<void> deleteReceipt(String id) async {
+    _receipts = _receipts.where((r) => r.id != id).toList();
+    notifyListeners();
+    await _persistReceipts();
+    await cleanupOrphanMedia();
+  }
+
   /// 新增主题清单（插到最前）。
   Future<void> addCollection(ThemeCollection c) async {
     final col = c.id.isEmpty
@@ -888,6 +1001,14 @@ class AppState extends ChangeNotifier {
     await sp.setString(
       _kCollections,
       jsonEncode(_collections.map((e) => e.toJson()).toList()),
+    );
+  }
+
+  Future<void> _persistReceipts() async {
+    final sp = await SharedPreferences.getInstance();
+    await sp.setString(
+      _kReceipts,
+      jsonEncode(_receipts.map((e) => e.toJson()).toList()),
     );
   }
 }

@@ -14,6 +14,8 @@ class DetailSheet extends StatelessWidget {
     this.places,
     this.actionLabel,
     this.onAction,
+    this.secondaryLabel,
+    this.onSecondary,
   });
 
   final String title;
@@ -24,6 +26,8 @@ class DetailSheet extends StatelessWidget {
   final List<String>? places;
   final String? actionLabel;
   final VoidCallback? onAction;
+  final String? secondaryLabel;
+  final VoidCallback? onSecondary;
 
   static Future<void> show(
     BuildContext context, {
@@ -35,6 +39,8 @@ class DetailSheet extends StatelessWidget {
     List<String>? places,
     String? actionLabel,
     VoidCallback? onAction,
+    String? secondaryLabel,
+    VoidCallback? onSecondary,
   }) {
     return showModalBottomSheet<void>(
       context: context,
@@ -49,6 +55,8 @@ class DetailSheet extends StatelessWidget {
         places: places,
         actionLabel: actionLabel,
         onAction: onAction,
+        secondaryLabel: secondaryLabel,
+        onSecondary: onSecondary,
       ),
     );
   }
@@ -134,6 +142,17 @@ class DetailSheet extends StatelessWidget {
                   child: FilledButton(
                     onPressed: onAction,
                     child: Text(actionLabel!),
+                  ),
+                ),
+              ],
+              if (secondaryLabel != null) ...[
+                if (actionLabel == null) const SizedBox(height: 20),
+                const SizedBox(height: 10),
+                SizedBox(
+                  width: double.infinity,
+                  child: OutlinedButton(
+                    onPressed: onSecondary,
+                    child: Text(secondaryLabel!),
                   ),
                 ),
               ],

@@ -43,6 +43,7 @@ dependencies:
   video_player: ^2.14.1
   archive: ^4.0.7
   file_picker: ^13.6.1
+  qr_flutter: ^4.1.0
 
 dev_dependencies:
   flutter_test:

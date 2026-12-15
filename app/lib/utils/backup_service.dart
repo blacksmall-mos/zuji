@@ -36,6 +36,9 @@ class BackupService {
     for (final s in (bundle['stamps'] as List? ?? const [])) {
       collect((s as Map)['customMarkPath'] as String?);
     }
+    for (final r in (bundle['receipts'] as List? ?? const [])) {
+      collect((r as Map)['imagePath'] as String?);
+    }
 
     final tmpDir = await getTemporaryDirectory();
     final tmpZip =
@@ -175,6 +178,11 @@ class BackupService {
     if (cover != null && map.containsKey(cover)) b['coverImagePath'] = map[cover];
     final avatar = b['avatarPath'] as String?;
     if (avatar != null && map.containsKey(avatar)) b['avatarPath'] = map[avatar];
+    final receipts = (b['receipts'] as List?) ?? const [];
+    for (final r in receipts) {
+      final img = (r as Map)['imagePath'] as String?;
+      if (img != null && map.containsKey(img)) r['imagePath'] = map[img];
+    }
     return b;
   }
 }

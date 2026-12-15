@@ -9,6 +9,7 @@ import '../utils/tencent_geo.dart';
 import '../widgets/detail_sheet.dart';
 import '../widgets/empty_state.dart';
 import '../widgets/glass.dart';
+import '../widgets/itinerary_sheet.dart';
 
 /// 想去页：主题图鉴（可增删）+ 心愿单（可增删）。
 class WishlistScreen extends StatelessWidget {
@@ -199,6 +200,11 @@ class WishlistScreen extends StatelessWidget {
         title: w.title,
         tag: visited ? '已去过' : w.tag,
         meta: w.desc,
+        actionLabel: '规划行程',
+        onAction: () {
+          Navigator.of(context).pop();
+          ItinerarySheet.show(context, state, w);
+        },
       ),
       onLongPress: () => _confirmDelete(
         context,
@@ -232,6 +238,15 @@ class WishlistScreen extends StatelessWidget {
                     fontWeight: visited ? FontWeight.w600 : FontWeight.normal,
                   ),
                 ),
+                if (w.hasPlan) ...[
+                  const SizedBox(height: 4),
+                  Text(
+                    '${w.planStart.isEmpty ? '未定出发' : w.planStart}'
+                    '${w.planEnd.isEmpty ? '' : ' → ${w.planEnd}'}'
+                    '${w.itinerary.isEmpty ? '' : ' · ${w.itinerary.length} 个事项'}',
+                    style: TextStyle(color: p.ink3, fontSize: 11),
+                  ),
+                ],
               ],
             ),
           ),

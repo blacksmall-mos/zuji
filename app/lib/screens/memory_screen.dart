@@ -14,6 +14,7 @@ import '../widgets/empty_state.dart';
 import '../widgets/glass.dart';
 import '../widgets/photo_gallery.dart';
 import '../widgets/postcard_art.dart';
+import '../widgets/share_postcard.dart';
 
 /// 回忆页：明信片墙。
 class MemoryScreen extends StatefulWidget {
@@ -312,6 +313,11 @@ class _MemoryScreenState extends State<MemoryScreen> {
                 Navigator.of(context).pop();
                 _openGallery(context, m);
               },
+        secondaryLabel: '分享明信片',
+        onSecondary: () {
+          Navigator.of(context).pop();
+          SharePostcardSheet.show(context, m);
+        },
       ),
       onLongPress: () => EditSheet.showMemory(context, state, m),
       child: Column(

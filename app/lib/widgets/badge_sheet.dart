@@ -84,19 +84,7 @@ class BadgeSheet extends StatelessWidget {
         padding: const EdgeInsets.all(14),
         child: Row(
           children: [
-            Container(
-              width: 52,
-              height: 52,
-              decoration: BoxDecoration(
-                shape: BoxShape.circle,
-                color: done ? p.amber.withValues(alpha: .16) : p.fill,
-                border: Border.all(
-                  color: done ? p.amber : p.hairline,
-                  width: done ? 2 : 1,
-                ),
-              ),
-              child: Icon(b.icon, color: done ? p.amber : p.ink3, size: 26),
-            ),
+            _pulseIfNew(context, done, p, b.icon),
             const SizedBox(width: 12),
             Expanded(
               child: Column(
@@ -162,6 +150,79 @@ class BadgeSheet extends StatelessWidget {
           ],
         ),
       ),
+    );
+  }
+}
+
+/// 已点亮徽章缓慢呼吸（遵守系统「减弱动态效果」）。
+Widget _pulseIfNew(
+  BuildContext context,
+  bool done,
+  AppPalette p,
+  IconData icon,
+) {
+  final badge = Container(
+    width: 52,
+    height: 52,
+    decoration: BoxDecoration(
+      shape: BoxShape.circle,
+      color: done ? p.amber.withValues(alpha: .16) : p.fill,
+      border: Border.all(
+        color: done ? p.amber : p.hairline,
+        width: done ? 2 : 1,
+      ),
+      boxShadow: done
+          ? [
+              BoxShadow(
+                color: p.amber.withValues(alpha: .22),
+                blurRadius: 12,
+                spreadRadius: 1,
+              ),
+            ]
+          : null,
+    ),
+    child: Icon(icon, color: done ? p.amber : p.ink3, size: 26),
+  );
+  if (!done) return badge;
+  return _Breathing(child: badge);
+}
+
+class _Breathing extends StatefulWidget {
+  const _Breathing({required this.child});
+
+  final Widget child;
+
+  @override
+  State<_Breathing> createState() => _BreathingState();
+}
+
+class _BreathingState extends State<_Breathing>
+    with SingleTickerProviderStateMixin {
+  late final AnimationController _controller;
+
+  @override
+  void initState() {
+    super.initState();
+    _controller = AnimationController(
+      vsync: this,
+      duration: const Duration(milliseconds: 1400),
+    )..repeat(reverse: true);
+  }
+
+  @override
+  void dispose() {
+    _controller.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    if (MediaQuery.disableAnimationsOf(context)) return widget.child;
+    return ScaleTransition(
+      scale: Tween<double>(begin: .96, end: 1.06).animate(
+        CurvedAnimation(parent: _controller, curve: Curves.easeInOut),
+      ),
+      child: widget.child,
     );
   }
 }

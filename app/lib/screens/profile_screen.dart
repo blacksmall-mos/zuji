@@ -12,6 +12,7 @@ import '../widgets/badge_sheet.dart';
 import '../widgets/glass.dart';
 import '../widgets/export_passport.dart';
 import 'memory_screen.dart';
+import 'receipt_screen.dart';
 
 /// 我的页：头像 / 昵称 / 个签（可编辑）+ 统计 + 设置。
 class ProfileScreen extends StatefulWidget {
@@ -78,6 +79,16 @@ class _ProfileScreenState extends State<ProfileScreen> {
                             pushed: true,
                             onlyWithMedia: true,
                           ),
+                        ),
+                      )),
+              _divider(p),
+              _row(context, icon: Icons.receipt_long_outlined, label: '票据与纪念',
+                  trailing: Text('${s.receipts.length} 张',
+                      style: TextStyle(color: p.ink2)),
+                  onTap: () => Navigator.of(context).push(
+                        MaterialPageRoute<void>(
+                          builder: (_) =>
+                              ReceiptScreen(state: widget.state),
                         ),
                       )),
             ],

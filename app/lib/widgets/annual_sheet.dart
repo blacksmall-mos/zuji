@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../state/app_state.dart';
 import '../theme/colors.dart';
+import 'annual_report.dart';
 import 'stamp.dart';
 
 /// 年度集章回顾：按年份分组的印章墙。
@@ -80,6 +81,13 @@ class _AnnualSheet extends StatelessWidget {
                           Text(
                             '${g.value.length} 枚',
                             style: TextStyle(color: p.ink2, fontSize: 13),
+                          ),
+                          const Spacer(),
+                          TextButton.icon(
+                            onPressed: () =>
+                                AnnualReportSheet.show(context, state, g.key),
+                            icon: const Icon(Icons.ios_share, size: 16),
+                            label: const Text('年度报告'),
                           ),
                         ],
                       ),

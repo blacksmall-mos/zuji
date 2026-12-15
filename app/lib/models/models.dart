@@ -383,6 +383,9 @@ class WishItem {
     required this.tag,
     required this.desc,
     this.updatedAtMs = 0,
+    this.planStart = '',
+    this.planEnd = '',
+    this.itinerary = const [],
   });
 
   final String id;
@@ -391,12 +394,25 @@ class WishItem {
   final String desc;
   final int updatedAtMs;
 
+  /// 行程开始 / 结束日期（YYYY-MM-DD；空则未设置）。
+  final String planStart;
+  final String planEnd;
+
+  /// 本地行程安排（日期 + 事项）。
+  final List<ItineraryItem> itinerary;
+
+  bool get hasPlan =>
+      planStart.isNotEmpty || planEnd.isNotEmpty || itinerary.isNotEmpty;
+
   Map<String, dynamic> toJson() => {
         'id': id,
         'title': title,
         'tag': tag,
         'desc': desc,
         'updatedAtMs': updatedAtMs,
+        'planStart': planStart,
+        'planEnd': planEnd,
+        'itinerary': itinerary.map((e) => e.toJson()).toList(),
       };
 
   factory WishItem.fromJson(Map<String, dynamic> j) => WishItem(
@@ -405,6 +421,82 @@ class WishItem {
         tag: (j['tag'] as String?) ?? '',
         desc: (j['desc'] as String?) ?? '',
         updatedAtMs: (j['updatedAtMs'] as num?)?.toInt() ?? 0,
+        planStart: (j['planStart'] as String?) ?? '',
+        planEnd: (j['planEnd'] as String?) ?? '',
+        itinerary: ((j['itinerary'] as List?) ?? const [])
+            .whereType<Map>()
+            .map((e) => ItineraryItem.fromJson(Map<String, dynamic>.from(e)))
+            .toList(),
+      );
+
+  WishItem copyWith({
+    String? title,
+    String? tag,
+    String? desc,
+    int? updatedAtMs,
+    String? planStart,
+    String? planEnd,
+    List<ItineraryItem>? itinerary,
+  }) =>
+      WishItem(
+        id: id,
+        title: title ?? this.title,
+        tag: tag ?? this.tag,
+        desc: desc ?? this.desc,
+        updatedAtMs: updatedAtMs ?? this.updatedAtMs,
+        planStart: planStart ?? this.planStart,
+        planEnd: planEnd ?? this.planEnd,
+        itinerary: itinerary ?? this.itinerary,
+      );
+}
+
+/// 行程安排里的一条（某一天要做的事）。
+class ItineraryItem {
+  const ItineraryItem({
+    this.id = '',
+    required this.date,
+    required this.title,
+    this.note = '',
+    this.done = false,
+  });
+
+  final String id;
+
+  /// 日期（YYYY-MM-DD）。
+  final String date;
+  final String title;
+  final String note;
+  final bool done;
+
+  Map<String, dynamic> toJson() => {
+        'id': id,
+        'date': date,
+        'title': title,
+        'note': note,
+        'done': done,
+      };
+
+  factory ItineraryItem.fromJson(Map<String, dynamic> j) => ItineraryItem(
+        id: (j['id'] as String?) ?? '',
+        date: (j['date'] as String?) ?? '',
+        title: (j['title'] as String?) ?? '',
+        note: (j['note'] as String?) ?? '',
+        done: (j['done'] as bool?) ?? false,
+      );
+
+  ItineraryItem copyWith({
+    String? id,
+    String? date,
+    String? title,
+    String? note,
+    bool? done,
+  }) =>
+      ItineraryItem(
+        id: id ?? this.id,
+        date: date ?? this.date,
+        title: title ?? this.title,
+        note: note ?? this.note,
+        done: done ?? this.done,
       );
 }
 
@@ -442,4 +534,84 @@ class TravelBadge {
 
   /// 解锁所需进度（进度 >= target 即点亮）。
   final int target;
+}
+
+/// 票据与纪念的分类。
+enum ReceiptCategory { train, ticket, boarding, hotel, other }
+
+extension ReceiptCategoryLabel on ReceiptCategory {
+  String get label => switch (this) {
+        ReceiptCategory.train => '车票',
+        ReceiptCategory.ticket => '门票',
+        ReceiptCategory.boarding => '登机牌',
+        ReceiptCategory.hotel => '酒店',
+        ReceiptCategory.other => '其他',
+      };
+}
+
+/// 一张票据 / 纪念的拍照归档。
+class Receipt {
+  const Receipt({
+    required this.id,
+    required this.updatedAtMs,
+    required this.title,
+    required this.category,
+    this.date = '',
+    this.note = '',
+    this.imagePath = '',
+  });
+
+  final String id;
+  final int updatedAtMs;
+  final String title;
+  final ReceiptCategory category;
+
+  /// 票据日期（YYYY-MM-DD；可空）。
+  final String date;
+  final String note;
+
+  /// 照片路径（应用文档目录）。
+  final String imagePath;
+
+  String get displayTitle => title.trim().isEmpty ? category.label : title;
+
+  Map<String, dynamic> toJson() => {
+        'id': id,
+        'updatedAtMs': updatedAtMs,
+        'title': title,
+        'category': category.name,
+        'date': date,
+        'note': note,
+        'imagePath': imagePath,
+      };
+
+  factory Receipt.fromJson(Map<String, dynamic> j) => Receipt(
+        id: (j['id'] as String?) ?? genSyncId(),
+        updatedAtMs: (j['updatedAtMs'] as num?)?.toInt() ??
+            DateTime.now().millisecondsSinceEpoch,
+        title: (j['title'] as String?) ?? '',
+        category: ReceiptCategory.values.asNameMap()[j['category']] ??
+            ReceiptCategory.other,
+        date: (j['date'] as String?) ?? '',
+        note: (j['note'] as String?) ?? '',
+        imagePath: (j['imagePath'] as String?) ?? '',
+      );
+
+  Receipt copyWith({
+    String? title,
+    ReceiptCategory? category,
+    String? date,
+    String? note,
+    String? imagePath,
+    int? updatedAtMs,
+  }) =>
+      Receipt(
+        id: id,
+        updatedAtMs: updatedAtMs ?? this.updatedAtMs,
+        title: title ?? this.title,
+        category: category ?? this.category,
+        date: date ?? this.date,
+        note: note ?? this.note,
+        imagePath: imagePath ?? this.imagePath,
+      );
 }
