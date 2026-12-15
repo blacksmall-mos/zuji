@@ -13,6 +13,7 @@ class SyncSnapshot {
     required this.coverColorId,
     required this.coverImagePath,
     required this.coverUpdatedAtMs,
+    this.coverEmblemPath,
     this.deletedAt = const {},
     this.wishlist = const [],
     this.collections = const [],
@@ -37,6 +38,7 @@ class SyncSnapshot {
   /// 封面颜色 id + 封面图片路径 + 封面最后修改时间。
   final String coverColorId;
   final String? coverImagePath;
+  final String? coverEmblemPath;
   final int coverUpdatedAtMs;
 
   /// 墓碑表：被删除条目的 id → 删除时间（epoch 毫秒）。
@@ -60,72 +62,74 @@ class SyncSnapshot {
 
   /// 服务端还没有任何数据时的基线快照。
   factory SyncSnapshot.empty() => const SyncSnapshot(
-        deviceId: '',
-        exportedAt: 0,
-        stamps: [],
-        memories: [],
-        coverColorId: '',
-        coverImagePath: null,
-        coverUpdatedAtMs: 0,
-      );
+    deviceId: '',
+    exportedAt: 0,
+    stamps: [],
+    memories: [],
+    coverColorId: '',
+    coverImagePath: null,
+    coverUpdatedAtMs: 0,
+  );
 
   Map<String, dynamic> toJson() => {
-        'deviceId': deviceId,
-        'exportedAt': exportedAt,
-        'stamps': stamps.map((e) => e.toJson()).toList(),
-        'memories': memories.map((e) => e.toJson()).toList(),
-        'coverColorId': coverColorId,
-        'coverImagePath': coverImagePath,
-        'coverUpdatedAtMs': coverUpdatedAtMs,
-        'deleted': deletedAt,
-        'wishlist': wishlist.map((e) => e.toJson()).toList(),
-        'collections': collections.map((e) => e.toJson()).toList(),
-        'receipts': receipts.map((e) => e.toJson()).toList(),
-        'trips': trips.map((e) => e.toJson()).toList(),
-        'profileName': profileName,
-        'profileSignature': profileSignature,
-        'avatarPath': avatarPath,
-        'profileUpdatedAtMs': profileUpdatedAtMs,
-        if (mediaFiles.isNotEmpty) 'mediaFiles': mediaFiles,
-      };
+    'deviceId': deviceId,
+    'exportedAt': exportedAt,
+    'stamps': stamps.map((e) => e.toJson()).toList(),
+    'memories': memories.map((e) => e.toJson()).toList(),
+    'coverColorId': coverColorId,
+    'coverImagePath': coverImagePath,
+    'coverEmblemPath': coverEmblemPath,
+    'coverUpdatedAtMs': coverUpdatedAtMs,
+    'deleted': deletedAt,
+    'wishlist': wishlist.map((e) => e.toJson()).toList(),
+    'collections': collections.map((e) => e.toJson()).toList(),
+    'receipts': receipts.map((e) => e.toJson()).toList(),
+    'trips': trips.map((e) => e.toJson()).toList(),
+    'profileName': profileName,
+    'profileSignature': profileSignature,
+    'avatarPath': avatarPath,
+    'profileUpdatedAtMs': profileUpdatedAtMs,
+    if (mediaFiles.isNotEmpty) 'mediaFiles': mediaFiles,
+  };
 
   factory SyncSnapshot.fromJson(Map<String, dynamic> j) => SyncSnapshot(
-        deviceId: (j['deviceId'] as String?) ?? '',
-        exportedAt: (j['exportedAt'] as num?)?.toInt() ?? 0,
-        stamps: ((j['stamps'] as List?) ?? const [])
-            .cast<Map<String, dynamic>>()
-            .map(Stamp.fromJson)
-            .toList(),
-        memories: ((j['memories'] as List?) ?? const [])
-            .cast<Map<String, dynamic>>()
-            .map(Memory.fromJson)
-            .toList(),
-        coverColorId: (j['coverColorId'] as String?) ?? '',
-        coverImagePath: j['coverImagePath'] as String?,
-        coverUpdatedAtMs: (j['coverUpdatedAtMs'] as num?)?.toInt() ?? 0,
-        deletedAt: _parseDeleted(j['deleted']),
-        wishlist: ((j['wishlist'] as List?) ?? const [])
-            .whereType<Map>()
-            .map((e) => WishItem.fromJson(Map<String, dynamic>.from(e)))
-            .toList(),
-        collections: ((j['collections'] as List?) ?? const [])
-            .whereType<Map>()
-            .map((e) => ThemeCollection.fromJson(Map<String, dynamic>.from(e)))
-            .toList(),
-        receipts: ((j['receipts'] as List?) ?? const [])
-            .whereType<Map>()
-            .map((e) => Receipt.fromJson(Map<String, dynamic>.from(e)))
-            .toList(),
-        trips: ((j['trips'] as List?) ?? const [])
-            .whereType<Map>()
-            .map((e) => TripInfo.fromJson(Map<String, dynamic>.from(e)))
-            .toList(),
-        profileName: (j['profileName'] as String?) ?? '旅行者',
-        profileSignature: (j['profileSignature'] as String?) ?? '',
-        avatarPath: j['avatarPath'] as String?,
-        profileUpdatedAtMs: (j['profileUpdatedAtMs'] as num?)?.toInt() ?? 0,
-        mediaFiles: _parseMedia(j['mediaFiles']),
-      );
+    deviceId: (j['deviceId'] as String?) ?? '',
+    exportedAt: (j['exportedAt'] as num?)?.toInt() ?? 0,
+    stamps: ((j['stamps'] as List?) ?? const [])
+        .cast<Map<String, dynamic>>()
+        .map(Stamp.fromJson)
+        .toList(),
+    memories: ((j['memories'] as List?) ?? const [])
+        .cast<Map<String, dynamic>>()
+        .map(Memory.fromJson)
+        .toList(),
+    coverColorId: (j['coverColorId'] as String?) ?? '',
+    coverImagePath: j['coverImagePath'] as String?,
+    coverEmblemPath: j['coverEmblemPath'] as String?,
+    coverUpdatedAtMs: (j['coverUpdatedAtMs'] as num?)?.toInt() ?? 0,
+    deletedAt: _parseDeleted(j['deleted']),
+    wishlist: ((j['wishlist'] as List?) ?? const [])
+        .whereType<Map>()
+        .map((e) => WishItem.fromJson(Map<String, dynamic>.from(e)))
+        .toList(),
+    collections: ((j['collections'] as List?) ?? const [])
+        .whereType<Map>()
+        .map((e) => ThemeCollection.fromJson(Map<String, dynamic>.from(e)))
+        .toList(),
+    receipts: ((j['receipts'] as List?) ?? const [])
+        .whereType<Map>()
+        .map((e) => Receipt.fromJson(Map<String, dynamic>.from(e)))
+        .toList(),
+    trips: ((j['trips'] as List?) ?? const [])
+        .whereType<Map>()
+        .map((e) => TripInfo.fromJson(Map<String, dynamic>.from(e)))
+        .toList(),
+    profileName: (j['profileName'] as String?) ?? '旅行者',
+    profileSignature: (j['profileSignature'] as String?) ?? '',
+    avatarPath: j['avatarPath'] as String?,
+    profileUpdatedAtMs: (j['profileUpdatedAtMs'] as num?)?.toInt() ?? 0,
+    mediaFiles: _parseMedia(j['mediaFiles']),
+  );
 
   static Map<String, String> _parseMedia(Object? raw) {
     if (raw is! Map) return const {};
@@ -143,6 +147,7 @@ class SyncSnapshot {
     List<Memory>? memories,
     String? coverColorId,
     String? coverImagePath,
+    String? coverEmblemPath,
     int? coverUpdatedAtMs,
     Map<String, int>? deletedAt,
     List<WishItem>? wishlist,
@@ -155,27 +160,32 @@ class SyncSnapshot {
     int? profileUpdatedAtMs,
     Map<String, String>? mediaFiles,
     bool clearCover = false,
+    bool clearCoverEmblem = false,
     bool clearAvatar = false,
-  }) =>
-      SyncSnapshot(
-        deviceId: deviceId ?? this.deviceId,
-        exportedAt: exportedAt ?? this.exportedAt,
-        stamps: stamps ?? this.stamps,
-        memories: memories ?? this.memories,
-        coverColorId: coverColorId ?? this.coverColorId,
-        coverImagePath: clearCover ? coverImagePath : (coverImagePath ?? this.coverImagePath),
-        coverUpdatedAtMs: coverUpdatedAtMs ?? this.coverUpdatedAtMs,
-        deletedAt: deletedAt ?? this.deletedAt,
-        wishlist: wishlist ?? this.wishlist,
-        collections: collections ?? this.collections,
-        receipts: receipts ?? this.receipts,
-        trips: trips ?? this.trips,
-        profileName: profileName ?? this.profileName,
-        profileSignature: profileSignature ?? this.profileSignature,
-        avatarPath: clearAvatar ? avatarPath : (avatarPath ?? this.avatarPath),
-        profileUpdatedAtMs: profileUpdatedAtMs ?? this.profileUpdatedAtMs,
-        mediaFiles: mediaFiles ?? this.mediaFiles,
-      );
+  }) => SyncSnapshot(
+    deviceId: deviceId ?? this.deviceId,
+    exportedAt: exportedAt ?? this.exportedAt,
+    stamps: stamps ?? this.stamps,
+    memories: memories ?? this.memories,
+    coverColorId: coverColorId ?? this.coverColorId,
+    coverImagePath: clearCover
+        ? coverImagePath
+        : (coverImagePath ?? this.coverImagePath),
+    coverEmblemPath: clearCoverEmblem
+        ? coverEmblemPath
+        : (coverEmblemPath ?? this.coverEmblemPath),
+    coverUpdatedAtMs: coverUpdatedAtMs ?? this.coverUpdatedAtMs,
+    deletedAt: deletedAt ?? this.deletedAt,
+    wishlist: wishlist ?? this.wishlist,
+    collections: collections ?? this.collections,
+    receipts: receipts ?? this.receipts,
+    trips: trips ?? this.trips,
+    profileName: profileName ?? this.profileName,
+    profileSignature: profileSignature ?? this.profileSignature,
+    avatarPath: clearAvatar ? avatarPath : (avatarPath ?? this.avatarPath),
+    profileUpdatedAtMs: profileUpdatedAtMs ?? this.profileUpdatedAtMs,
+    mediaFiles: mediaFiles ?? this.mediaFiles,
+  );
 
   static Map<String, int> _parseDeleted(Object? raw) {
     if (raw is! Map) return const {};
@@ -191,8 +201,7 @@ class SyncSnapshot {
   /// 墓碑时间 >= 条目修改时间时删除该条目（删除也遵循 LWW）。
   static SyncSnapshot merge(SyncSnapshot a, SyncSnapshot b) {
     final coverOwner = a.coverUpdatedAtMs >= b.coverUpdatedAtMs ? a : b;
-    final profileOwner =
-        a.profileUpdatedAtMs >= b.profileUpdatedAtMs ? a : b;
+    final profileOwner = a.profileUpdatedAtMs >= b.profileUpdatedAtMs ? a : b;
     final deleted = _mergeDeleted(a.deletedAt, b.deletedAt);
     return SyncSnapshot(
       deviceId: a.deviceId,
@@ -201,6 +210,7 @@ class SyncSnapshot {
       memories: _purgeMemories(_mergeMemories(a.memories, b.memories), deleted),
       coverColorId: coverOwner.coverColorId,
       coverImagePath: coverOwner.coverImagePath,
+      coverEmblemPath: coverOwner.coverEmblemPath,
       coverUpdatedAtMs: coverOwner.coverUpdatedAtMs,
       deletedAt: deleted,
       wishlist: _purgeWishes(_mergeWishes(a.wishlist, b.wishlist), deleted),
@@ -230,28 +240,21 @@ class SyncSnapshot {
     return out;
   }
 
-  static List<Stamp> _purgeStamps(
-    List<Stamp> items,
-    Map<String, int> deleted,
-  ) {
-    return items
-        .where((s) {
-          final ts = deleted[s.id];
-          return ts == null || s.updatedAtMs > ts;
-        })
-        .toList();
+  static List<Stamp> _purgeStamps(List<Stamp> items, Map<String, int> deleted) {
+    return items.where((s) {
+      final ts = deleted[s.id];
+      return ts == null || s.updatedAtMs > ts;
+    }).toList();
   }
 
   static List<Memory> _purgeMemories(
     List<Memory> items,
     Map<String, int> deleted,
   ) {
-    return items
-        .where((m) {
-          final ts = deleted[m.id];
-          return ts == null || m.updatedAtMs > ts;
-        })
-        .toList();
+    return items.where((m) {
+      final ts = deleted[m.id];
+      return ts == null || m.updatedAtMs > ts;
+    }).toList();
   }
 
   static List<Stamp> _mergeStamps(List<Stamp> a, List<Stamp> b) {
@@ -287,11 +290,10 @@ class SyncSnapshot {
   static List<WishItem> _purgeWishes(
     List<WishItem> items,
     Map<String, int> deleted,
-  ) =>
-      items.where((w) {
-        final ts = deleted[w.id];
-        return ts == null || w.updatedAtMs > ts;
-      }).toList();
+  ) => items.where((w) {
+    final ts = deleted[w.id];
+    return ts == null || w.updatedAtMs > ts;
+  }).toList();
 
   static List<ThemeCollection> _mergeCollections(
     List<ThemeCollection> a,
@@ -309,11 +311,10 @@ class SyncSnapshot {
   static List<ThemeCollection> _purgeCollections(
     List<ThemeCollection> items,
     Map<String, int> deleted,
-  ) =>
-      items.where((c) {
-        final ts = deleted[c.id];
-        return ts == null || c.updatedAtMs > ts;
-      }).toList();
+  ) => items.where((c) {
+    final ts = deleted[c.id];
+    return ts == null || c.updatedAtMs > ts;
+  }).toList();
 
   static List<Receipt> _mergeReceipts(List<Receipt> a, List<Receipt> b) {
     final map = <String, Receipt>{};
@@ -338,11 +339,10 @@ class SyncSnapshot {
   static List<Receipt> _purgeReceipts(
     List<Receipt> items,
     Map<String, int> deleted,
-  ) =>
-      items.where((r) {
-        final ts = deleted[r.id];
-        return ts == null || r.updatedAtMs > ts;
-      }).toList();
+  ) => items.where((r) {
+    final ts = deleted[r.id];
+    return ts == null || r.updatedAtMs > ts;
+  }).toList();
 }
 
 /// 一次同步的结果（用于 UI 提示）。

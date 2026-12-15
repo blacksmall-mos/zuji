@@ -23,14 +23,12 @@ class PassportScreen extends StatelessWidget {
     super.key,
     required this.state,
     required this.onOpenPassport,
-    this.onChangeCover,
     this.onCheckin,
     this.coverImagePath,
   });
 
   final AppState state;
   final VoidCallback onOpenPassport;
-  final VoidCallback? onChangeCover;
   final void Function(String location)? onCheckin;
   final String? coverImagePath;
 
@@ -52,6 +50,7 @@ class PassportScreen extends StatelessWidget {
                 provinceCount: state.provinceCount,
                 badgeCount: state.badgeCount,
                 coverImagePath: coverImagePath,
+                coverEmblemPath: state.coverEmblemPath,
                 onTap: onOpenPassport,
               ),
             ),
@@ -66,7 +65,8 @@ class PassportScreen extends StatelessWidget {
               coastalUnlocked: state.coastal,
               onStamp: (stamp) => _openStamp(context, stamp),
               onCoastal: () => _openCoastal(context),
-              onLongPress: (stamp) => EditSheet.showStamp(context, state, stamp),
+              onLongPress: (stamp) =>
+                  EditSheet.showStamp(context, state, stamp),
             ),
           ),
           SliverToBoxAdapter(child: _kicker(p, '回顾')),
@@ -82,35 +82,16 @@ class PassportScreen extends StatelessWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Row(
-            crossAxisAlignment: CrossAxisAlignment.center,
-            children: [
-              Expanded(
-                child: Align(
-                  alignment: Alignment.centerLeft,
-                  child: FittedBox(
-                    fit: BoxFit.scaleDown,
-                    alignment: Alignment.centerLeft,
-                    child: Text(
-                      '足迹',
-                      style: AppFonts.title(p.ink, size: 36, spacing: 4),
-                    ),
-                  ),
-                ),
+          Align(
+            alignment: Alignment.centerLeft,
+            child: FittedBox(
+              fit: BoxFit.scaleDown,
+              alignment: Alignment.centerLeft,
+              child: Text(
+                '足迹',
+                style: AppFonts.title(p.ink, size: 36, spacing: 4),
               ),
-              Semantics(
-                button: true,
-                label: '更换封面',
-                child: TextButton(
-                  onPressed: onChangeCover,
-                  style: TextButton.styleFrom(
-                    foregroundColor: p.ink,
-                    minimumSize: const Size(44, 44),
-                  ),
-                  child: const Text('换封面'),
-                ),
-              ),
-            ],
+            ),
           ),
           Text(
             '步履赴云川，帧里藏山河',
@@ -119,11 +100,7 @@ class PassportScreen extends StatelessWidget {
           const SizedBox(height: 6),
           Text(
             _journalDate(DateTime.now()),
-            style: TextStyle(
-              color: p.ink3,
-              fontSize: 12,
-              letterSpacing: 1.4,
-            ),
+            style: TextStyle(color: p.ink3, fontSize: 12, letterSpacing: 1.4),
           ),
         ],
       ),
@@ -264,11 +241,8 @@ class PassportScreen extends StatelessWidget {
               trailing: state.nextStop == null
                   ? '翻开一页'
                   : AppState.wishCity(state.nextStop!),
-              onTap: () => RoadbookSheet.show(
-                context,
-                state,
-                onCheckin: onCheckin,
-              ),
+              onTap: () =>
+                  RoadbookSheet.show(context, state, onCheckin: onCheckin),
             ),
           ],
         ),
@@ -300,7 +274,7 @@ class PassportScreen extends StatelessWidget {
       note: state.coastal
           ? '九座城都盖进护照的那一天，这枚徽章被点亮了。'
           : '集齐 ${Seed.coastalAt} 座城后点亮。现在 '
-              '${state.cityCount} / ${Seed.coastalAt}，还差 ${state.coastalLeft} 城。',
+                '${state.cityCount} / ${Seed.coastalAt}，还差 ${state.coastalLeft} 城。',
     );
   }
 
@@ -316,25 +290,25 @@ class PassportScreen extends StatelessWidget {
       button: true,
       label: '$label，$trailing',
       child: GestureDetector(
-      onTap: onTap,
-      behavior: HitTestBehavior.opaque,
-      child: ConstrainedBox(
-        constraints: const BoxConstraints(minHeight: 48),
-        child: Padding(
-        padding: const EdgeInsets.symmetric(vertical: 8, horizontal: 8),
-        child: Row(
-          children: [
-            Icon(icon, size: 18, color: p.amber),
-            const SizedBox(width: 10),
-            Text(label, style: Theme.of(context).textTheme.titleMedium),
-            const Spacer(),
-            Text(trailing, style: TextStyle(color: p.ink2, fontSize: 13)),
-            const SizedBox(width: 4),
-            Icon(Icons.chevron_right, color: p.ink.withValues(alpha: .4)),
-          ],
+        onTap: onTap,
+        behavior: HitTestBehavior.opaque,
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(minHeight: 48),
+          child: Padding(
+            padding: const EdgeInsets.symmetric(vertical: 8, horizontal: 8),
+            child: Row(
+              children: [
+                Icon(icon, size: 18, color: p.amber),
+                const SizedBox(width: 10),
+                Text(label, style: Theme.of(context).textTheme.titleMedium),
+                const Spacer(),
+                Text(trailing, style: TextStyle(color: p.ink2, fontSize: 13)),
+                const SizedBox(width: 4),
+                Icon(Icons.chevron_right, color: p.ink.withValues(alpha: .4)),
+              ],
+            ),
+          ),
         ),
-        ),
-      ),
       ),
     );
   }

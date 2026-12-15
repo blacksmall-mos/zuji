@@ -26,6 +26,7 @@ class AppState extends ChangeNotifier {
   static const _kMemories = 'zuji.memories';
   static const _kCoverColor = 'zuji.coverColor';
   static const _kCoverImage = 'zuji.coverImage';
+  static const _kCoverEmblem = 'zuji.coverEmblem';
   static const _kCoverUpdatedAt = 'zuji.coverUpdatedAt';
   static const _kLastSyncAt = 'zuji.lastSyncAt';
   static const _kDeviceId = 'zuji.deviceId';
@@ -56,6 +57,7 @@ class AppState extends ChangeNotifier {
   String _serverUrl = '';
   String _serverToken = '';
   String? _coverImagePath;
+  String? _coverEmblemPath;
   int _coverUpdatedAtMs = 0;
   int? _lastSyncAtMs;
   String _deviceId = '';
@@ -128,9 +130,7 @@ class AppState extends ChangeNotifier {
     );
     final idx = _trips.indexWhere((t) => t.name == name);
     if (idx >= 0) {
-      _trips = [
-        for (final t in _trips) t.name == name ? next : t,
-      ];
+      _trips = [for (final t in _trips) t.name == name ? next : t];
     } else {
       _trips = [next, ..._trips];
     }
@@ -164,6 +164,9 @@ class AppState extends ChangeNotifier {
 
   /// 自定义封面图路径（无则用纯色封面）。
   String? get coverImagePath => _coverImagePath;
+
+  /// 自定义集章册图标路径（无则用品牌邮戳 Logo）。
+  String? get coverEmblemPath => _coverEmblemPath;
 
   /// 上次成功同步时间（epoch 毫秒；null = 从未同步）。
   int? get lastSyncAtMs => _lastSyncAtMs;
@@ -199,9 +202,12 @@ class AppState extends ChangeNotifier {
       case 'six_provinces':
         return provinceCount.clamp(0, b.target).toInt();
       case 'four_marks':
-        return const [StampMark.mountain, StampMark.water, StampMark.city, StampMark.sea]
-            .where((m) => _stamps.any((s) => s.mark == m))
-            .length;
+        return const [
+          StampMark.mountain,
+          StampMark.water,
+          StampMark.city,
+          StampMark.sea,
+        ].where((m) => _stamps.any((s) => s.mark == m)).length;
       case 'foodie':
         return _stamps.any((s) => s.mark == StampMark.food) ? 1 : 0;
       case 'snow':
@@ -221,10 +227,10 @@ class AppState extends ChangeNotifier {
       case 'year_traveler':
         final year = DateTime.now().year;
         return _stamps
-                .where((s) => s.year == year)
-                .map((s) => s.city)
-                .toSet()
-                .length
+            .where((s) => s.year == year)
+            .map((s) => s.city)
+            .toSet()
+            .length
             .clamp(0, b.target)
             .toInt();
     }
@@ -318,8 +324,7 @@ class AppState extends ChangeNotifier {
       final wish = raw.normalized();
       if (visitedCities.contains(wishCity(wish))) continue;
       fallback ??= wish;
-      final anchor =
-          wish.planStart.isNotEmpty ? wish.planStart : wish.planEnd;
+      final anchor = wish.planStart.isNotEmpty ? wish.planStart : wish.planEnd;
       if (anchor.isNotEmpty &&
           (plannedDate == null || anchor.compareTo(plannedDate) < 0)) {
         planned = wish;
@@ -332,13 +337,14 @@ class AppState extends ChangeNotifier {
   /// 那年今日：往年同月同日盖的章（新→旧）。
   List<Stamp> get onThisDay {
     final now = DateTime.now();
-    final list = _stamps
-        .where(
-          (s) =>
-              s.year < now.year && s.month == now.month && s.day == now.day,
-        )
-        .toList()
-      ..sort((a, b) => b.updatedAtMs.compareTo(a.updatedAtMs));
+    final list =
+        _stamps
+            .where(
+              (s) =>
+                  s.year < now.year && s.month == now.month && s.day == now.day,
+            )
+            .toList()
+          ..sort((a, b) => b.updatedAtMs.compareTo(a.updatedAtMs));
     return list;
   }
 
@@ -460,6 +466,7 @@ class AppState extends ChangeNotifier {
       }
 
       _coverImagePath = sp.getString(_kCoverImage);
+      _coverEmblemPath = sp.getString(_kCoverEmblem);
       _coverUpdatedAtMs = sp.getInt(_kCoverUpdatedAt) ?? 0;
       _lastSyncAtMs = sp.getInt(_kLastSyncAt);
       await _migrateCheckinLinks();
@@ -495,6 +502,23 @@ class AppState extends ChangeNotifier {
         sp.remove(_kCoverImage)
       else
         sp.setString(_kCoverImage, path),
+      sp.setInt(_kCoverUpdatedAt, _coverUpdatedAtMs),
+    ]);
+    await cleanupOrphanMedia();
+  }
+
+  /// 设置/清除集章册封面图标（null = 恢复品牌邮戳默认图标）。
+  Future<void> setCoverEmblem(String? path) async {
+    if (path == _coverEmblemPath) return;
+    _coverEmblemPath = path;
+    _coverUpdatedAtMs = DateTime.now().millisecondsSinceEpoch;
+    notifyListeners();
+    final sp = await SharedPreferences.getInstance();
+    await Future.wait([
+      if (path == null)
+        sp.remove(_kCoverEmblem)
+      else
+        sp.setString(_kCoverEmblem, path),
       sp.setInt(_kCoverUpdatedAt, _coverUpdatedAtMs),
     ]);
     await cleanupOrphanMedia();
@@ -575,8 +599,7 @@ class AppState extends ChangeNotifier {
     }
     if (_cityOf(m).trim() != s.city.trim()) return false;
     if (m.updatedAtMs == s.updatedAtMs) return true;
-    final match =
-        RegExp(r'(\d{4})\s*年\s*(\d{1,2})\s*月').firstMatch(m.meta);
+    final match = RegExp(r'(\d{4})\s*年\s*(\d{1,2})\s*月').firstMatch(m.meta);
     if (match == null) return false;
     return int.tryParse(match.group(1)!) == s.year &&
         int.tryParse(match.group(2)!) == s.month;
@@ -780,23 +803,24 @@ class AppState extends ChangeNotifier {
 
   /// 导出当前状态为同步快照（= 上传给服务端的 payload）。
   SyncSnapshot toSnapshot() => SyncSnapshot(
-        deviceId: _deviceId,
-        exportedAt: DateTime.now().millisecondsSinceEpoch,
-        stamps: _stamps,
-        memories: _memories,
-        coverColorId: _coverColor.id,
-        coverImagePath: _coverImagePath,
-        coverUpdatedAtMs: _coverUpdatedAtMs,
-        deletedAt: Map.of(_deleted),
-        wishlist: List.of(_wishlist),
-        collections: List.of(_collections),
-        receipts: List.of(_receipts),
-        trips: List.of(_trips),
-        profileName: _name,
-        profileSignature: _signature,
-        avatarPath: _avatarPath,
-        profileUpdatedAtMs: _profileUpdatedAtMs,
-      );
+    deviceId: _deviceId,
+    exportedAt: DateTime.now().millisecondsSinceEpoch,
+    stamps: _stamps,
+    memories: _memories,
+    coverColorId: _coverColor.id,
+    coverImagePath: _coverImagePath,
+    coverEmblemPath: _coverEmblemPath,
+    coverUpdatedAtMs: _coverUpdatedAtMs,
+    deletedAt: Map.of(_deleted),
+    wishlist: List.of(_wishlist),
+    collections: List.of(_collections),
+    receipts: List.of(_receipts),
+    trips: List.of(_trips),
+    profileName: _name,
+    profileSignature: _signature,
+    avatarPath: _avatarPath,
+    profileUpdatedAtMs: _profileUpdatedAtMs,
+  );
 
   /// 用合并后的快照覆盖本地状态并持久化。
   Future<void> applySnapshot(SyncSnapshot s) async {
@@ -807,6 +831,7 @@ class AppState extends ChangeNotifier {
       orElse: () => Seed.coverColors.first,
     );
     _coverImagePath = s.coverImagePath;
+    _coverEmblemPath = s.coverEmblemPath;
     _coverUpdatedAtMs = s.coverUpdatedAtMs;
     _wishlist = List.of(s.wishlist);
     _collections = List.of(s.collections);
@@ -835,18 +860,25 @@ class AppState extends ChangeNotifier {
         sp.remove(_kCoverImage)
       else
         sp.setString(_kCoverImage, _coverImagePath!),
+      if (_coverEmblemPath == null)
+        sp.remove(_kCoverEmblem)
+      else
+        sp.setString(_kCoverEmblem, _coverEmblemPath!),
       sp.setInt(_kCoverUpdatedAt, _coverUpdatedAtMs),
       sp.setString(_kDeleted, jsonEncode(_deleted)),
       sp.setString(
-          _kWishlist, jsonEncode(_wishlist.map((e) => e.toJson()).toList())),
-      sp.setString(_kCollections,
-          jsonEncode(_collections.map((e) => e.toJson()).toList())),
-      sp.setString(
-          _kReceipts, jsonEncode(_receipts.map((e) => e.toJson()).toList())),
-      sp.setString(
-        _kTrips,
-        jsonEncode(_trips.map((e) => e.toJson()).toList()),
+        _kWishlist,
+        jsonEncode(_wishlist.map((e) => e.toJson()).toList()),
       ),
+      sp.setString(
+        _kCollections,
+        jsonEncode(_collections.map((e) => e.toJson()).toList()),
+      ),
+      sp.setString(
+        _kReceipts,
+        jsonEncode(_receipts.map((e) => e.toJson()).toList()),
+      ),
+      sp.setString(_kTrips, jsonEncode(_trips.map((e) => e.toJson()).toList())),
       sp.setString(_kName, _name),
       sp.setString(_kSignature, _signature),
       sp.setInt(_kProfileUpdatedAt, _profileUpdatedAtMs),
@@ -868,19 +900,20 @@ class AppState extends ChangeNotifier {
 
   /// 整本备份：导出所有可持久化数据（媒体路径保持原样，由备份服务负责打包）。
   Map<String, dynamic> exportBundle() => {
-        'stamps': _stamps.map((e) => e.toJson()).toList(),
-        'memories': _memories.map((e) => e.toJson()).toList(),
-        'coverColorId': _coverColor.id,
-        'coverImagePath': _coverImagePath,
-        'name': _name,
-        'signature': _signature,
-        'avatarPath': _avatarPath,
-        'wishlist': _wishlist.map((e) => e.toJson()).toList(),
-        'collections': _collections.map((e) => e.toJson()).toList(),
-        'receipts': _receipts.map((e) => e.toJson()).toList(),
-        'trips': _trips.map((e) => e.toJson()).toList(),
-        'deleted': _deleted,
-      };
+    'stamps': _stamps.map((e) => e.toJson()).toList(),
+    'memories': _memories.map((e) => e.toJson()).toList(),
+    'coverColorId': _coverColor.id,
+    'coverImagePath': _coverImagePath,
+    'coverEmblemPath': _coverEmblemPath,
+    'name': _name,
+    'signature': _signature,
+    'avatarPath': _avatarPath,
+    'wishlist': _wishlist.map((e) => e.toJson()).toList(),
+    'collections': _collections.map((e) => e.toJson()).toList(),
+    'receipts': _receipts.map((e) => e.toJson()).toList(),
+    'trips': _trips.map((e) => e.toJson()).toList(),
+    'deleted': _deleted,
+  };
 
   /// 整本恢复：用备份覆盖全部状态并持久化（媒体路径应已由备份服务改写到本机）。
   Future<void> importBundle(Map<String, dynamic> b) async {
@@ -898,6 +931,7 @@ class AppState extends ChangeNotifier {
       orElse: () => Seed.coverColors.first,
     );
     _coverImagePath = b['coverImagePath'] as String?;
+    _coverEmblemPath = b['coverEmblemPath'] as String?;
     _name = (b['name'] as String?) ?? '旅行者';
     _signature = (b['signature'] as String?) ?? '';
     _avatarPath = b['avatarPath'] as String?;
@@ -930,29 +964,41 @@ class AppState extends ChangeNotifier {
     final sp = await SharedPreferences.getInstance();
     await Future.wait([
       sp.setString(
-          _kStamps, jsonEncode(_stamps.map((e) => e.toJson()).toList())),
+        _kStamps,
+        jsonEncode(_stamps.map((e) => e.toJson()).toList()),
+      ),
       sp.setString(
-          _kMemories, jsonEncode(_memories.map((e) => e.toJson()).toList())),
+        _kMemories,
+        jsonEncode(_memories.map((e) => e.toJson()).toList()),
+      ),
       sp.setString(_kCoverColor, _coverColor.id),
       sp.setString(_kName, _name),
       sp.setString(_kSignature, _signature),
       sp.setInt(_kProfileUpdatedAt, _profileUpdatedAtMs),
       sp.setString(
-          _kWishlist, jsonEncode(_wishlist.map((e) => e.toJson()).toList())),
-      sp.setString(_kCollections,
-          jsonEncode(_collections.map((e) => e.toJson()).toList())),
-      sp.setString(
-          _kReceipts, jsonEncode(_receipts.map((e) => e.toJson()).toList())),
-      sp.setString(
-        _kTrips,
-        jsonEncode(_trips.map((e) => e.toJson()).toList()),
+        _kWishlist,
+        jsonEncode(_wishlist.map((e) => e.toJson()).toList()),
       ),
+      sp.setString(
+        _kCollections,
+        jsonEncode(_collections.map((e) => e.toJson()).toList()),
+      ),
+      sp.setString(
+        _kReceipts,
+        jsonEncode(_receipts.map((e) => e.toJson()).toList()),
+      ),
+      sp.setString(_kTrips, jsonEncode(_trips.map((e) => e.toJson()).toList())),
       sp.setString(_kDeleted, jsonEncode(_deleted)),
     ]);
     if (_coverImagePath == null) {
       await sp.remove(_kCoverImage);
     } else {
       await sp.setString(_kCoverImage, _coverImagePath!);
+    }
+    if (_coverEmblemPath == null) {
+      await sp.remove(_kCoverEmblem);
+    } else {
+      await sp.setString(_kCoverEmblem, _coverEmblemPath!);
     }
     if (_avatarPath == null) {
       await sp.remove(_kAvatar);
@@ -976,7 +1022,9 @@ class AppState extends ChangeNotifier {
           } catch (_) {}
         }
       }
-      final restored = Directory('${dir.path}${Platform.pathSeparator}restored');
+      final restored = Directory(
+        '${dir.path}${Platform.pathSeparator}restored',
+      );
       if (restored.existsSync()) {
         for (final f in restored.listSync(recursive: false).whereType<File>()) {
           if (!refs.contains(f.path)) {
@@ -1010,6 +1058,7 @@ class AppState extends ChangeNotifier {
       add(r.imagePath);
     }
     add(_coverImagePath);
+    add(_coverEmblemPath);
     add(_avatarPath);
     try {
       final sp = await SharedPreferences.getInstance();
@@ -1155,7 +1204,8 @@ class AppState extends ChangeNotifier {
       for (final r in _receipts)
         r.id == updated.id
             ? updated.copyWith(
-                updatedAtMs: DateTime.now().millisecondsSinceEpoch)
+                updatedAtMs: DateTime.now().millisecondsSinceEpoch,
+              )
             : r,
     ];
     notifyListeners();

@@ -8,8 +8,8 @@
 ```bash
 flutter pub get
 flutter run          # 安卓手机：开启开发者模式 + USB 调试后连接
-flutter analyze      # 静态检查（当前 0 error / 0 warning，仅 16 条 material.dart 弃用 info）
-flutter test         # 单元测试 + 冒烟测试（8/8 通过）
+flutter analyze      # 静态检查（当前 0 error / 0 warning，仅弃用提示等 info）
+flutter test         # 单元测试 + 冒烟测试（44 通过 + 1 跳过；未启动本地服务端时跳过 HTTP 往返用例）
 flutter build apk    # 打包（需 Android SDK）
 ```
 
@@ -20,16 +20,19 @@ flutter build apk    # 打包（需 Android SDK）
 
 | # | 功能 | 说明 |
 |---|------|------|
-| ① | 本地持久化 | `shared_preferences` 存 JSON：封面颜色/封面图、印章、明信片，重启不丢 |
+| ① | 本地持久化 | `shared_preferences` 存 JSON：封面颜色/封面图/集章册图标、印章、明信片，重启不丢 |
 | ② | 真实定位 | `geolocator` GPS，打卡时一键定位并记录经纬度（精确坐标仅存本地，合规） |
 | ③ | 照片与视频 | 打卡无硬上限（超约 30 条 / 200MB 软提醒）；支持相册多选与视频；回忆页翻看照片、播放视频 |
 | ④ | 云同步 | 本地可跑同步层：`SyncSnapshot` wire format + LWW 合并 + `LocalSyncBackend` 模拟服务端 |
+| ⑤ | 品牌开屏 | 使用邮戳纸飞机 Logo 的开屏动画，支持跳过与减弱动态效果降级 |
+| ⑥ | 集章册图标 | 默认使用品牌 Logo；护照内页「封面与图标」支持自定义相册图片与恢复默认 |
 
 ## 目录结构
 
 ```
 lib/
   main.dart              # 入口，MaterialApp（亮/暗主题）
+  assets/branding/       # App 内品牌素材（透明底 Logo）
   theme/
     colors.dart          # 设计 token（AppPalette，亮/暗两套）
     app_theme.dart       # ThemeData 构建
@@ -45,7 +48,8 @@ lib/
     profile_screen.dart    # 我的（设置 + 云同步）
     checkin_sheet.dart     # 打卡弹层（定位 + 拍照 + 盖章）
   widgets/
-    cover.dart            # 护照封面 + 选色/选图弹层
+    cover.dart            # 护照封面 + 封面色/图片/集章册图标弹层
+    brand_splash.dart     # 品牌 Logo 开屏动画
     stamp.dart            # 印章（CustomPainter 绘制 + 沿海线占位章）
     glass.dart            # 玻璃卡片 + toast
     detail_sheet.dart     # 通用详情弹层
@@ -64,7 +68,7 @@ test/
 
 ## 设计系统
 
-- 品牌：暖纸色 + 琥珀墨 + 冷蓝 + 玻璃质感（与原型一致）
+- 品牌：邮戳纸飞机 Logo（藏青 `#1B3144` + 暖纸白 `#F6F4EF`），搭配暖纸色 + 琥珀墨 + 冷蓝 + 玻璃质感
 - 封面色：藏青 / 墨绿 / 酒红 / 玄黑 / 深棕 / 墨紫（6 选 1，或选图片作封面）
 - 玻璃质感：真模糊只用于悬浮层，内容卡片用半透明填充保证文字清晰
 - 无障碍：文字/背景对比度 ≥ 4.5:1，触控区 ≥ 44pt
@@ -78,6 +82,6 @@ test/
 
 ## 受阻项（记录原因，待决策）
 
-1. **POI 搜索 / 逆地理编码**：需腾讯地图 API key。离线 GPS 定位已可用；坐标→地名、地点搜索等依赖地图服务 key，未接入。
-2. **真·跨设备云同步**：需后端方案决策（自建 Spring Boot / Supabase / 腾讯云开发）。当前 `LocalSyncBackend` 用本地 JSON 模拟服务端，接口已抽象好，换 HTTP 实现即可。
+1. **POI 搜索 / 逆地理编码**：需在 `lib/utils/secrets.dart` 配置腾讯位置服务 Key 后启用。离线 GPS 定位已可用；坐标→地名、地点搜索等依赖该 Key。
+2. **跨设备云同步**：服务端位于 `../server/`；在 App「我的 → 云同步」配置服务器地址与同步口令后即可使用。
 3. **内嵌 Noto Serif SC**：让「足迹/云游集章册」呈现衬线质感，需内嵌字体文件（会增大包体），未做。

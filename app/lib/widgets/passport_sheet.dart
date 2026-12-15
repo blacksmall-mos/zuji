@@ -16,17 +16,21 @@ import 'stamp.dart';
 class PassportSheet {
   const PassportSheet._();
 
-  static Future<bool?> show(BuildContext context, AppState state) {
-    return Navigator.of(context).push<bool>(
-      _PassportFlipRoute(state: state),
-    );
+  static Future<bool?> show(
+    BuildContext context,
+    AppState state, {
+    VoidCallback? onEditCover,
+  }) {
+    return Navigator.of(context)
+        .push<bool>(_PassportFlipRoute(state: state, onEditCover: onEditCover));
   }
 }
 
 class _PassportFlipRoute extends PageRoute<bool> {
-  _PassportFlipRoute({required this.state});
+  _PassportFlipRoute({required this.state, this.onEditCover});
 
   final AppState state;
+  final VoidCallback? onEditCover;
 
   @override
   bool get opaque => false;
@@ -55,7 +59,11 @@ class _PassportFlipRoute extends PageRoute<bool> {
     Animation<double> animation,
     Animation<double> secondaryAnimation,
   ) {
-    return _PassportBook(state: state, animation: animation);
+    return _PassportBook(
+      state: state,
+      animation: animation,
+      onEditCover: onEditCover,
+    );
   }
 
   @override
@@ -70,14 +78,22 @@ class _PassportFlipRoute extends PageRoute<bool> {
 }
 
 class _PassportBook extends StatelessWidget {
-  const _PassportBook({required this.state, required this.animation});
+  const _PassportBook({
+    required this.state,
+    required this.animation,
+    this.onEditCover,
+  });
 
   final AppState state;
   final Animation<double> animation;
+  final VoidCallback? onEditCover;
 
   @override
   Widget build(BuildContext context) {
-    final curved = CurvedAnimation(parent: animation, curve: Curves.easeInOutCubic);
+    final curved = CurvedAnimation(
+      parent: animation,
+      curve: Curves.easeInOutCubic,
+    );
     final height = MediaQuery.sizeOf(context).height * 0.78;
     return Material(
       type: MaterialType.transparency,
@@ -91,7 +107,7 @@ class _PassportBook extends StatelessWidget {
               child: _BookFlip(
                 animation: curved,
                 front: _CoverFace(state: state),
-                back: _Interior(state: state),
+                back: _Interior(state: state, onEditCover: onEditCover),
               ),
             ),
           ),
@@ -120,7 +136,8 @@ class _BookFlip extends StatelessWidget {
         final v = animation.value.clamp(0.0, 1.0);
         final isFront = v < 0.5;
         // 前半页绕书脊掀起，过了 90° 换成内页并反向转正，避免背面镜像。
-        final angle = v * math.pi * (isFront ? 1 : -1) + (isFront ? 0 : math.pi);
+        final angle =
+            v * math.pi * (isFront ? 1 : -1) + (isFront ? 0 : math.pi);
         final shadow = math.sin(v * math.pi);
         return DecoratedBox(
           decoration: BoxDecoration(
@@ -178,6 +195,13 @@ class _CoverFace extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    return ListenableBuilder(
+      listenable: state,
+      builder: (context, _) => _content(context),
+    );
+  }
+
+  Widget _content(BuildContext context) {
     final p = AppPalette.of(context);
     final color = state.coverColor;
     final image = state.coverImagePath;
@@ -198,7 +222,8 @@ class _CoverFace extends StatelessWidget {
                 ),
               ),
             ),
-          if (image != null) ColoredBox(color: Colors.black.withValues(alpha: .28)),
+          if (image != null)
+            ColoredBox(color: Colors.black.withValues(alpha: .28)),
           Padding(
             padding: const EdgeInsets.all(14),
             child: DecoratedBox(
@@ -215,10 +240,17 @@ class _CoverFace extends StatelessWidget {
                 SizedBox(
                   width: 64,
                   height: 64,
-                  child: CustomPaint(painter: CoverEmblemPainter(p.goldText)),
+                  child: CoverEmblem(
+                    color: p.goldText,
+                    path: state.coverEmblemPath,
+                    size: 64,
+                  ),
                 ),
                 const SizedBox(height: 14),
-                Text('云游集章册', style: AppFonts.title(p.goldText, size: 30, spacing: 4)),
+                Text(
+                  '云游集章册',
+                  style: AppFonts.title(p.goldText, size: 30, spacing: 4),
+                ),
                 const SizedBox(height: 8),
                 Text(
                   'YÚNYÓU · STAMP JOURNAL',
@@ -238,12 +270,20 @@ class _CoverFace extends StatelessWidget {
 }
 
 class _Interior extends StatelessWidget {
-  const _Interior({required this.state});
+  const _Interior({required this.state, this.onEditCover});
 
   final AppState state;
+  final VoidCallback? onEditCover;
 
   @override
   Widget build(BuildContext context) {
+    return ListenableBuilder(
+      listenable: state,
+      builder: (context, _) => _content(context),
+    );
+  }
+
+  Widget _content(BuildContext context) {
     final p = AppPalette.of(context);
     return ColoredBox(
       color: p.paper2,
@@ -282,7 +322,10 @@ class _Interior extends StatelessWidget {
                     ),
                   ],
                 ),
-                Text('云游集章册', style: AppFonts.title(p.ink, size: 28, spacing: 2)),
+                Text(
+                  '云游集章册',
+                  style: AppFonts.title(p.ink, size: 28, spacing: 2),
+                ),
                 const SizedBox(height: 14),
                 Expanded(
                   child: ListView(
@@ -290,15 +333,16 @@ class _Interior extends StatelessWidget {
                     children: [
                       _infoGrid(context, p),
                       const SizedBox(height: 20),
-                      Text('收录的章', style: Theme.of(context).textTheme.titleMedium),
+                      Text(
+                        '收录的章',
+                        style: Theme.of(context).textTheme.titleMedium,
+                      ),
                       const SizedBox(height: 12),
                       if (state.stamps.isEmpty)
                         Text('内页还空着。', style: TextStyle(color: p.ink2))
                       else
                         Column(
-                          children: [
-                            for (final s in state.stamps) _seal(p, s),
-                          ],
+                          children: [for (final s in state.stamps) _seal(p, s)],
                         ),
                       const SizedBox(height: 20),
                       SizedBox(
@@ -322,64 +366,91 @@ class _Interior extends StatelessWidget {
   }
 
   Widget _infoGrid(BuildContext context, AppPalette p) {
-    final items = <(String, String)>[
-      ('持有人', state.name),
-      ('编号', Seed.passportNo),
-      ('签发', Seed.issuedAt),
-      ('已集', '${state.cityCount} 城'),
-    ];
     return Stack(
       children: [
         Positioned.fill(
-          child: CustomPaint(painter: _WavePainter(p.ink.withValues(alpha: .08))),
+          child: CustomPaint(
+            painter: _WavePainter(p.ink.withValues(alpha: .08)),
+          ),
         ),
         GridView.count(
-      crossAxisCount: 2,
-      shrinkWrap: true,
-      physics: const NeverScrollableScrollPhysics(),
-      mainAxisSpacing: 12,
-      crossAxisSpacing: 12,
-      childAspectRatio: 2.4,
-      children: [
-        for (var i = 0; i < items.length; i++)
-          Container(
-            padding: const EdgeInsets.symmetric(horizontal: 14),
-            decoration: BoxDecoration(
-              color: p.paper.withValues(alpha: .55),
-              borderRadius: BorderRadius.circular(14),
-              border: Border.all(color: p.hairline),
+          crossAxisCount: 2,
+          shrinkWrap: true,
+          physics: const NeverScrollableScrollPhysics(),
+          mainAxisSpacing: 12,
+          crossAxisSpacing: 12,
+          childAspectRatio: 2.4,
+          children: [
+            _infoCell(p, label: '持有人', value: state.name, leading: _avatar(p)),
+            _infoCell(
+              p,
+              label: '封面与图标',
+              value: state.coverImagePath != null
+                  ? '自选封面'
+                  : state.coverColor.name,
+              trailing: Icon(Icons.edit_outlined, size: 15, color: p.ink3),
+              semanticsLabel: '更换封面与图标',
+              onTap: onEditCover,
             ),
-            child: Row(
+            _infoCell(p, label: '签发', value: Seed.issuedAt),
+            _infoCell(p, label: '已集', value: '${state.cityCount} 城'),
+          ],
+        ),
+      ],
+    );
+  }
+
+  Widget _infoCell(
+    AppPalette p, {
+    required String label,
+    required String value,
+    Widget? leading,
+    Widget? trailing,
+    VoidCallback? onTap,
+    String? semanticsLabel,
+  }) {
+    final cell = Container(
+      padding: const EdgeInsets.symmetric(horizontal: 12),
+      decoration: BoxDecoration(
+        color: p.paper.withValues(alpha: .55),
+        borderRadius: BorderRadius.circular(14),
+        border: Border.all(color: p.hairline),
+      ),
+      child: Row(
+        children: [
+          if (leading != null) ...[leading, const SizedBox(width: 8)],
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              mainAxisAlignment: MainAxisAlignment.center,
               children: [
-                if (i == 0) ...[
-                  _avatar(p),
-                  const SizedBox(width: 8),
-                ],
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    mainAxisAlignment: MainAxisAlignment.center,
-                    children: [
-                      Text(items[i].$1, style: TextStyle(color: p.ink2, fontSize: 12)),
-                      const SizedBox(height: 2),
-                      Text(
-                        items[i].$2,
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: const TextStyle(
-                          fontSize: 15,
-                          fontWeight: FontWeight.w700,
-                        ),
-                      ),
-                    ],
+                Text(label, style: TextStyle(color: p.ink2, fontSize: 12)),
+                const SizedBox(height: 2),
+                Text(
+                  value,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: const TextStyle(
+                    fontSize: 15,
+                    fontWeight: FontWeight.w700,
                   ),
                 ),
               ],
             ),
           ),
-      ],
-        ),
-      ],
+          if (trailing != null) trailing,
+        ],
+      ),
+    );
+    if (onTap == null) return cell;
+    return Semantics(
+      button: true,
+      label: semanticsLabel,
+      child: GestureDetector(
+        onTap: onTap,
+        behavior: HitTestBehavior.opaque,
+        child: cell,
+      ),
     );
   }
 
@@ -395,12 +466,20 @@ class _Interior extends StatelessWidget {
     return CircleAvatar(
       radius: 16,
       backgroundColor: p.fill,
-      child: Text('足', style: TextStyle(color: p.ink, fontSize: 14, fontWeight: FontWeight.w700)),
+      child: Text(
+        '足',
+        style: TextStyle(
+          color: p.ink,
+          fontSize: 14,
+          fontWeight: FontWeight.w700,
+        ),
+      ),
     );
   }
 
   Widget _seal(AppPalette p, Stamp s) {
-    final ym = '${s.year}.${s.month.toString().padLeft(2, '0')}.${s.day.toString().padLeft(2, '0')}';
+    final ym =
+        '${s.year}.${s.month.toString().padLeft(2, '0')}.${s.day.toString().padLeft(2, '0')}';
     return Padding(
       padding: const EdgeInsets.only(bottom: 8),
       child: CustomPaint(
@@ -415,9 +494,22 @@ class _Interior extends StatelessWidget {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Text(s.city, style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w700)),
+                    Text(
+                      s.city,
+                      style: const TextStyle(
+                        fontSize: 15,
+                        fontWeight: FontWeight.w700,
+                      ),
+                    ),
                     const SizedBox(height: 2),
-                    Text(ym, style: TextStyle(color: p.ink2, fontSize: 12, fontWeight: FontWeight.w500)),
+                    Text(
+                      ym,
+                      style: TextStyle(
+                        color: p.ink2,
+                        fontSize: 12,
+                        fontWeight: FontWeight.w500,
+                      ),
+                    ),
                   ],
                 ),
               ),
@@ -475,7 +567,10 @@ class _DashedRectPainter extends CustomPainter {
     for (final metric in path.computeMetrics()) {
       var d = 0.0;
       while (d < metric.length) {
-        canvas.drawPath(metric.extractPath(d, math.min(d + 5, metric.length)), paint);
+        canvas.drawPath(
+          metric.extractPath(d, math.min(d + 5, metric.length)),
+          paint,
+        );
         d += 8;
       }
     }

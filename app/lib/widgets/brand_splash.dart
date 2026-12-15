@@ -3,13 +3,12 @@ import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
 
-import '../models/models.dart';
 import '../theme/colors.dart';
 import '../theme/fonts.dart';
-import 'stamp.dart';
 
-/// 启动首帧动画：暖光起势 → 折纸纸飞机飞行 → 折叠成旅行印章 → 文案淡入。
-/// 纯 Flutter 绘制，不引入 Rive/Lottie；轻触可跳过；系统减弱动态时只展示静态画面。
+/// 启动首帧动画：暖光起势 → 品牌邮戳 Logo 落印 → 光弧扩散 → 文案淡入。
+/// Logo 来自 assets/branding/logo_transparent.png，随主题墨色染色；
+/// 轻触可跳过；系统减弱动态时只展示静态画面。
 class BrandSplash extends StatefulWidget {
   const BrandSplash({super.key, this.onFinished});
 
@@ -30,14 +29,15 @@ class _BrandSplashState extends State<BrandSplash>
   @override
   void initState() {
     super.initState();
-    _controller = AnimationController(
-      vsync: this,
-      duration: const Duration(milliseconds: 2600),
-    )..addStatusListener((status) {
-        if (status == AnimationStatus.completed && !_reduced) {
-          _notifyFinished();
-        }
-      });
+    _controller =
+        AnimationController(
+          vsync: this,
+          duration: const Duration(milliseconds: 2400),
+        )..addStatusListener((status) {
+          if (status == AnimationStatus.completed && !_reduced) {
+            _notifyFinished();
+          }
+        });
   }
 
   @override
@@ -81,6 +81,9 @@ class _BrandSplashState extends State<BrandSplash>
   @override
   Widget build(BuildContext context) {
     final p = AppPalette.of(context);
+    final logoSize = (MediaQuery.sizeOf(context).shortestSide * 0.52)
+        .clamp(180.0, 250.0)
+        .toDouble();
     return Scaffold(
       backgroundColor: p.paper,
       body: GestureDetector(
@@ -93,17 +96,51 @@ class _BrandSplashState extends State<BrandSplash>
             animation: _controller,
             builder: (context, _) {
               final t = _controller.value;
-              final titleT =
-                  Curves.easeOutCubic.transform(_seg(t, 0.70, 0.90));
-              final subT = Curves.easeOutCubic.transform(_seg(t, 0.78, 0.96));
-              final sloganT =
-                  Curves.easeOutCubic.transform(_seg(t, 0.86, 1.0));
-              final skipT = (1 - _seg(t, 0.86, 1.0)).clamp(0.0, 1.0);
+              final logoT = _seg(t, 0.04, 0.30);
+              final logoCurve = Curves.easeOutCubic.transform(
+                _seg(t, 0.04, 0.48),
+              );
+              final logoScale =
+                  0.84 +
+                  0.16 * Curves.easeOutBack.transform(_seg(t, 0.04, 0.48));
+              final logoRot = -0.10 + 0.10 * logoCurve;
+              final titleT = Curves.easeOutCubic.transform(_seg(t, 0.56, 0.78));
+              final subT = Curves.easeOutCubic.transform(_seg(t, 0.64, 0.86));
+              final sloganT = Curves.easeOutCubic.transform(
+                _seg(t, 0.72, 0.94),
+              );
+              final skipT = (1 - _seg(t, 0.88, 1.0)).clamp(0.0, 1.0);
               return Stack(
                 children: [
                   Positioned.fill(
                     child: CustomPaint(
                       painter: _LaunchPainter(t: t, palette: p),
+                    ),
+                  ),
+                  Align(
+                    alignment: const Alignment(0, -0.20),
+                    child: ExcludeSemantics(
+                      child: Opacity(
+                        opacity: logoT,
+                        child: Transform.translate(
+                          offset: Offset(0, 18 * (1 - logoCurve)),
+                          child: Transform.rotate(
+                            angle: logoRot,
+                            child: Transform.scale(
+                              scale: logoScale,
+                              child: Image.asset(
+                                'assets/branding/logo_transparent.png',
+                                width: logoSize,
+                                height: logoSize,
+                                fit: BoxFit.contain,
+                                color: p.navy,
+                                colorBlendMode: BlendMode.srcIn,
+                                filterQuality: FilterQuality.high,
+                              ),
+                            ),
+                          ),
+                        ),
+                      ),
                     ),
                   ),
                   Align(
@@ -194,7 +231,7 @@ double _seg(double t, double start, double end) {
   return ((t - start) / (end - start)).clamp(0.0, 1.0);
 }
 
-/// 画暖光、纸飞机、拖尾、印章与光弧。
+/// 画暖光、Logo 落印后的扩散光弧和墨点，不再绘制旧版纸飞机/印章。
 class _LaunchPainter extends CustomPainter {
   _LaunchPainter({required this.t, required this.palette});
 
@@ -205,10 +242,12 @@ class _LaunchPainter extends CustomPainter {
   void paint(Canvas canvas, Size size) {
     final c = Offset(size.width / 2, size.height * 0.40);
     final p = palette;
+    final logoSize = (size.shortestSide * 0.52).clamp(180.0, 250.0).toDouble();
+    final markRadius = logoSize * 0.465;
 
-    final glow = _seg(t, 0.0, 0.20);
+    final glow = _seg(t, 0.0, 0.30);
     if (glow > 0) {
-      final radius = 70 + 150 * glow;
+      final radius = 96 + 170 * Curves.easeOutCubic.transform(glow);
       final shader = RadialGradient(
         colors: [
           p.gold.withValues(alpha: 0.32 * glow),
@@ -220,103 +259,72 @@ class _LaunchPainter extends CustomPainter {
       canvas.drawCircle(c, radius, Paint()..shader = shader);
     }
 
-    final appear = _seg(t, 0.12, 0.28);
-    final fly = Curves.easeInOutCubic.transform(_seg(t, 0.14, 0.55));
-    final fold = _seg(t, 0.55, 0.70);
-    final planeAlpha = (appear * (1 - fold)).clamp(0.0, 1.0);
-    final start = c + const Offset(-78, 58);
-    final control = c + const Offset(-66, -52);
-    final end = c + const Offset(2, -14);
-    Offset path(double u) {
-      final inv = 1 - u;
-      return start * (inv * inv) + control * (2 * inv * u) + end * (u * u);
-    }
-
-    if (planeAlpha > 0) {
-      // 拖尾光粒
-      for (var k = 1; k <= 7; k++) {
-        final u = fly - k * 0.075;
-        if (u <= 0) continue;
-        final pos = path(u);
-        final a = (1 - k / 8) * planeAlpha * 0.7;
-        canvas.drawCircle(
-          pos,
-          3.6 - k * 0.28,
-          Paint()..color = p.warm.withValues(alpha: a),
-        );
-      }
-
-      final pos = path(fly);
-      final rot = math.sin(fly * math.pi) * -0.35 + fold * 0.9;
-      final scale = (0.72 + 0.30 * fly) * (1 - 0.72 * fold);
-      canvas.save();
-      canvas.translate(pos.dx, pos.dy);
-      canvas.rotate(rot);
-      canvas.scale(scale);
-      final upper = Path()
-        ..moveTo(62, 0)
-        ..lineTo(-46, -34)
-        ..lineTo(-10, 2)
-        ..close();
-      final lower = Path()
-        ..moveTo(62, 0)
-        ..lineTo(-10, 2)
-        ..lineTo(-46, 30)
-        ..close();
-      final lightFacet = Color.lerp(p.gold, Colors.white, 0.55)!;
-      final darkFacet = Color.lerp(p.gold, p.ink, 0.42)!;
-      canvas.drawPath(
-        upper,
-        Paint()..color = lightFacet.withValues(alpha: planeAlpha),
-      );
-      canvas.drawPath(
-        lower,
-        Paint()..color = darkFacet.withValues(alpha: planeAlpha),
-      );
-      canvas.drawLine(
-        const Offset(62, 0),
-        const Offset(-10, 2),
+    // Logo 落定瞬间向外漾开的印章光弧。
+    final ripple = _seg(t, 0.34, 0.92);
+    if (ripple > 0) {
+      final e = Curves.easeOutCubic.transform(ripple);
+      final fade = 1 - ripple;
+      canvas.drawCircle(
+        c,
+        markRadius + 2 + size.shortestSide * 0.22 * e,
         Paint()
-          ..color = p.ink.withValues(alpha: 0.35 * planeAlpha)
-          ..strokeWidth = 1.2,
-      );
-      canvas.restore();
-    }
-
-    final stampT = _seg(t, 0.56, 0.84);
-    if (stampT > 0) {
-      final scale = 0.55 + 0.80 * Curves.easeOutBack.transform(stampT);
-      final alpha = stampT.clamp(0.0, 1.0);
-
-      // 落章瞬间向外扩散的光弧
-      final arc = _seg(t, 0.60, 0.96);
-      if (arc > 0) {
-        final ring = Paint()
           ..style = PaintingStyle.stroke
-          ..strokeWidth = 3.0 * (1 - arc) + 0.6
-          ..color = p.stampRed.withValues(alpha: 0.45 * (1 - arc));
-        canvas.drawCircle(c, 58 + 88 * arc, ring);
-        final ring2 = Paint()
+          ..strokeWidth = 2.6 * fade + 0.5
+          ..color = p.gold.withValues(alpha: 0.42 * fade),
+      );
+      canvas.drawCircle(
+        c,
+        markRadius + 16 + size.shortestSide * 0.15 * e,
+        Paint()
           ..style = PaintingStyle.stroke
           ..strokeWidth = 1.2
-          ..color = p.gold.withValues(alpha: 0.35 * (1 - arc));
-        canvas.drawCircle(c, 70 + 120 * arc, ring2);
-      }
+          ..color = p.stampRed.withValues(alpha: 0.28 * fade),
+      );
+    }
 
-      canvas.save();
-      canvas.translate(c.dx, c.dy);
-      canvas.rotate(-0.16 + 0.10 * stampT);
-      canvas.scale(scale);
-      canvas.translate(-48, -48);
-      final now = DateTime.now();
-      StampPainter(
-        color: p.stampRed.withValues(alpha: alpha),
-        mark: StampMark.mountain,
-        city: '云游',
-        year: now.year,
-        month: now.month,
-      ).paint(canvas, const Size(96, 96));
-      canvas.restore();
+    // 贴合金色邮戳的弧度高光。
+    final glint = _seg(t, 0.40, 0.86);
+    if (glint > 0) {
+      final a = Curves.easeOutCubic.transform(glint);
+      final radius = markRadius + 14 + 22 * a;
+      final rect = Rect.fromCircle(center: c, radius: radius);
+      final arc = Paint()
+        ..style = PaintingStyle.stroke
+        ..strokeCap = StrokeCap.round
+        ..strokeWidth = 2.0
+        ..color = p.gold.withValues(alpha: 0.55 * (1 - glint));
+      canvas.drawArc(
+        rect,
+        -math.pi * 0.85 + a * math.pi * 0.9,
+        math.pi * 0.32,
+        false,
+        arc,
+      );
+      canvas.drawArc(
+        rect,
+        math.pi * 0.15 + a * math.pi * 0.9,
+        math.pi * 0.24,
+        false,
+        arc,
+      );
+    }
+
+    // 几颗慢慢散开的印泥小点。
+    final spark = _seg(t, 0.42, 0.95);
+    if (spark > 0) {
+      final e = Curves.easeOutCubic.transform(spark);
+      final alpha = math.sin(spark * math.pi) * 0.65;
+      for (var i = 0; i < 4; i++) {
+        final angle = -math.pi / 2 + (i - 1.5) * 0.55;
+        final r = markRadius + 18 + 34 * e + 8 * math.sin(i * 2.1);
+        final pos = c + Offset(math.cos(angle), math.sin(angle)) * r;
+        canvas.drawCircle(
+          pos,
+          2.2 - i * 0.22,
+          Paint()
+            ..color = (i.isEven ? p.gold : p.stampRed).withValues(alpha: alpha),
+        );
+      }
     }
   }
 

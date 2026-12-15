@@ -29,6 +29,7 @@ List<String> imagePathsForSync(SyncSnapshot snapshot) {
 
   add(snapshot.avatarPath);
   add(snapshot.coverImagePath);
+  add(snapshot.coverEmblemPath);
   for (final receipt in snapshot.receipts) {
     add(receipt.imagePath);
   }
@@ -57,7 +58,9 @@ Future<SyncSnapshot> attachLocalMedia(
     final file = File(path);
     if (!file.existsSync()) continue;
     final length = await file.length();
-    if (length <= 0 || length > maxFileBytes || total + length > maxTotalBytes) {
+    if (length <= 0 ||
+        length > maxFileBytes ||
+        total + length > maxTotalBytes) {
       continue;
     }
     files[path] = base64Encode(await file.readAsBytes());
@@ -108,8 +111,7 @@ String _safeName(String path) {
 
 SyncSnapshot _rewritePaths(SyncSnapshot snapshot, Map<String, String> map) {
   String rewrite(String path) => map[path] ?? path;
-  String? rewriteOpt(String? path) =>
-      path == null ? null : (map[path] ?? path);
+  String? rewriteOpt(String? path) => path == null ? null : (map[path] ?? path);
 
   return snapshot.copyWith(
     stamps: [
@@ -135,6 +137,7 @@ SyncSnapshot _rewritePaths(SyncSnapshot snapshot, Map<String, String> map) {
         r.copyWith(imagePath: rewrite(r.imagePath)),
     ],
     coverImagePath: rewriteOpt(snapshot.coverImagePath),
+    coverEmblemPath: rewriteOpt(snapshot.coverEmblemPath),
     avatarPath: rewriteOpt(snapshot.avatarPath),
     mediaFiles: const {},
   );

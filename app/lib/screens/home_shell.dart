@@ -56,24 +56,18 @@ class _HomeShellState extends State<HomeShell> {
     if (url.isEmpty) {
       throw Exception('未配置服务器地址');
     }
-    final backend = HttpSyncBackend(
-      baseUrl: url,
-      token: _appState.serverToken,
-    );
+    final backend = HttpSyncBackend(baseUrl: url, token: _appState.serverToken);
     return SyncService(state: _appState, backend: backend).sync();
   }
 
   Future<void> _openCheckin({String? initialLocation}) async {
-    final beforeBadges =
-        _appState.unlockedBadges.map((b) => b.id).toSet();
+    final beforeBadges = _appState.unlockedBadges.map((b) => b.id).toSet();
     final loc = await showModalBottomSheet<String>(
       context: context,
       isScrollControlled: true,
       backgroundColor: Colors.transparent,
-      builder: (_) => CheckinSheet(
-        state: _appState,
-        initialLocation: initialLocation,
-      ),
+      builder: (_) =>
+          CheckinSheet(state: _appState, initialLocation: initialLocation),
     );
     if (loc != null && mounted) {
       final fresh = _appState.stamps.where((s) => s.city == loc);
@@ -102,24 +96,36 @@ class _HomeShellState extends State<HomeShell> {
     return showModalBottomSheet<void>(
       context: context,
       backgroundColor: Colors.transparent,
+      isScrollControlled: true,
       builder: (_) => ListenableBuilder(
         listenable: _appState,
         builder: (_, _) => CoverColorSheet(
           current: _appState.coverColor,
           hasImage: _appState.coverImagePath != null,
+          emblemPath: _appState.coverEmblemPath,
+          hasEmblem: _appState.coverEmblemPath != null,
           onSelected: _appState.setCoverColor,
           onPickImage: () async {
             final path = await pickAndStoreImage(ImageSource.gallery);
             if (path != null) await _appState.setCoverImage(path);
           },
           onResetImage: () => _appState.setCoverImage(null),
+          onPickEmblem: () async {
+            final path = await pickAndStoreImage(ImageSource.gallery);
+            if (path != null) await _appState.setCoverEmblem(path);
+          },
+          onResetEmblem: () => _appState.setCoverEmblem(null),
         ),
       ),
     );
   }
 
   Future<void> _openPassport() async {
-    final goCheckin = await PassportSheet.show(context, _appState);
+    final goCheckin = await PassportSheet.show(
+      context,
+      _appState,
+      onEditCover: _openCoverSheet,
+    );
     if (goCheckin == true && mounted) {
       _openCheckin();
     }
@@ -146,7 +152,6 @@ class _HomeShellState extends State<HomeShell> {
               state: _appState,
               coverImagePath: _appState.coverImagePath,
               onOpenPassport: _openPassport,
-              onChangeCover: _openCoverSheet,
               onCheckin: (loc) => _openCheckin(initialLocation: loc),
             ),
             MemoryScreen(state: _appState),
@@ -199,7 +204,9 @@ class _GlassTabBar extends StatelessWidget {
               borderRadius: BorderRadius.circular(22),
               border: Border.all(
                 color: Colors.white.withValues(
-                  alpha: Theme.of(context).brightness == Brightness.dark ? .14 : .65,
+                  alpha: Theme.of(context).brightness == Brightness.dark
+                      ? .14
+                      : .65,
                 ),
               ),
               boxShadow: [
@@ -215,14 +222,26 @@ class _GlassTabBar extends StatelessWidget {
               child: SafeArea(
                 top: false,
                 child: Row(
-                mainAxisAlignment: MainAxisAlignment.spaceAround,
-                children: [
-                  _tab(context, 0, Icons.book_outlined, Icons.book, '护照'),
-                  _tab(context, 1, Icons.photo_library_outlined, Icons.photo_library, '回忆'),
-                  _fab(context),
-                  _tab(context, 3, Icons.explore_outlined, Icons.explore, '想去'),
-                  _tab(context, 4, Icons.person_outline, Icons.person, '我的'),
-                ],
+                  mainAxisAlignment: MainAxisAlignment.spaceAround,
+                  children: [
+                    _tab(context, 0, Icons.book_outlined, Icons.book, '护照'),
+                    _tab(
+                      context,
+                      1,
+                      Icons.photo_library_outlined,
+                      Icons.photo_library,
+                      '回忆',
+                    ),
+                    _fab(context),
+                    _tab(
+                      context,
+                      3,
+                      Icons.explore_outlined,
+                      Icons.explore,
+                      '想去',
+                    ),
+                    _tab(context, 4, Icons.person_outline, Icons.person, '我的'),
+                  ],
                 ),
               ),
             ),
@@ -281,24 +300,24 @@ class _GlassTabBar extends StatelessWidget {
       button: true,
       label: '盖一枚新章',
       child: GestureDetector(
-      onTap: () => onSelect(2),
-      child: Container(
-        width: 52,
-        height: 52,
-        decoration: BoxDecoration(
-          shape: BoxShape.circle,
-          color: bg,
-          border: Border.all(color: Colors.white.withValues(alpha: .35)),
-          boxShadow: [
-            BoxShadow(
-              color: bg.withValues(alpha: .35),
-              blurRadius: 12,
-              offset: const Offset(0, 4),
-            ),
-          ],
+        onTap: () => onSelect(2),
+        child: Container(
+          width: 52,
+          height: 52,
+          decoration: BoxDecoration(
+            shape: BoxShape.circle,
+            color: bg,
+            border: Border.all(color: Colors.white.withValues(alpha: .35)),
+            boxShadow: [
+              BoxShadow(
+                color: bg.withValues(alpha: .35),
+                blurRadius: 12,
+                offset: const Offset(0, 4),
+              ),
+            ],
+          ),
+          child: Icon(Icons.add, color: fg, size: 30),
         ),
-        child: Icon(Icons.add, color: fg, size: 30),
-      ),
       ),
     );
   }

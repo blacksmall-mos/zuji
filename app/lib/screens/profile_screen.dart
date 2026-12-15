@@ -48,98 +48,109 @@ class _ProfileScreenState extends State<ProfileScreen> {
           const SizedBox(height: 24),
           _sectionTitle(context, '个性化'),
           const SizedBox(height: 8),
-          _card(
-            context,
-            [
-              _row(
-                context,
-                icon: Icons.palette_outlined,
-                label: '护照封面颜色',
-                trailing: Text(s.coverColor.name, style: TextStyle(color: p.ink2)),
-                onTap: widget.onOpenCover,
+          _card(context, [
+            _row(
+              context,
+              icon: Icons.palette_outlined,
+              label: '护照封面与图标',
+              trailing: Text(
+                s.coverColor.name,
+                style: TextStyle(color: p.ink2),
               ),
-            ],
-          ),
+              onTap: widget.onOpenCover,
+            ),
+          ]),
           const SizedBox(height: 20),
           _sectionTitle(context, '我的收藏'),
           const SizedBox(height: 8),
-          _card(
-            context,
-            [
-              _row(context, icon: Icons.emoji_events_outlined, label: '成就徽章',
-                  trailing: Text('${s.badgeCount} / ${s.badgeTotal}',
-                      style: TextStyle(color: p.ink2)),
-                  onTap: () => BadgeSheet.show(context, s)),
-              _divider(p),
-              _row(context, icon: Icons.photo_album_outlined, label: '我的明信片',
-                  onTap: () => Navigator.of(context).push(
-                        MaterialPageRoute<void>(
-                          builder: (_) => MemoryScreen(
-                            state: widget.state,
-                            pushed: true,
-                            onlyWithMedia: true,
-                          ),
-                        ),
-                      )),
-              _divider(p),
-              _row(context, icon: Icons.receipt_long_outlined, label: '票据与纪念',
-                  trailing: Text('${s.receipts.length} 张',
-                      style: TextStyle(color: p.ink2)),
-                  onTap: () => Navigator.of(context).push(
-                        MaterialPageRoute<void>(
-                          builder: (_) =>
-                              ReceiptScreen(state: widget.state),
-                        ),
-                      )),
-            ],
-          ),
+          _card(context, [
+            _row(
+              context,
+              icon: Icons.emoji_events_outlined,
+              label: '成就徽章',
+              trailing: Text(
+                '${s.badgeCount} / ${s.badgeTotal}',
+                style: TextStyle(color: p.ink2),
+              ),
+              onTap: () => BadgeSheet.show(context, s),
+            ),
+            _divider(p),
+            _row(
+              context,
+              icon: Icons.photo_album_outlined,
+              label: '我的明信片',
+              onTap: () => Navigator.of(context).push(
+                MaterialPageRoute<void>(
+                  builder: (_) => MemoryScreen(
+                    state: widget.state,
+                    pushed: true,
+                    onlyWithMedia: true,
+                  ),
+                ),
+              ),
+            ),
+            _divider(p),
+            _row(
+              context,
+              icon: Icons.receipt_long_outlined,
+              label: '票据与纪念',
+              trailing: Text(
+                '${s.receipts.length} 张',
+                style: TextStyle(color: p.ink2),
+              ),
+              onTap: () => Navigator.of(context).push(
+                MaterialPageRoute<void>(
+                  builder: (_) => ReceiptScreen(state: widget.state),
+                ),
+              ),
+            ),
+          ]),
           const SizedBox(height: 20),
           _sectionTitle(context, '云同步'),
           const SizedBox(height: 8),
-          _card(
-            context,
-            [
-              _syncRow(context),
-              _divider(p),
-              _serverUrlRow(context),
-              _divider(p),
-              _serverTokenRow(context),
-            ],
-          ),
+          _card(context, [
+            _syncRow(context),
+            _divider(p),
+            _serverUrlRow(context),
+            _divider(p),
+            _serverTokenRow(context),
+          ]),
           const SizedBox(height: 20),
           _sectionTitle(context, '整本备份'),
           const SizedBox(height: 8),
-          _card(
-            context,
-            [
-              _row(
-                context,
-                icon: Icons.upload_file_outlined,
-                label: '导出备份（含照片视频）',
-                onTap: () => _exportBackup(context),
-              ),
-              _divider(p),
-              _row(
-                context,
-                icon: Icons.download_outlined,
-                label: '从备份恢复',
-                onTap: () => _importBackup(context),
-              ),
-            ],
-          ),
+          _card(context, [
+            _row(
+              context,
+              icon: Icons.upload_file_outlined,
+              label: '导出备份（含照片视频）',
+              onTap: () => _exportBackup(context),
+            ),
+            _divider(p),
+            _row(
+              context,
+              icon: Icons.download_outlined,
+              label: '从备份恢复',
+              onTap: () => _importBackup(context),
+            ),
+          ]),
           const SizedBox(height: 20),
           _sectionTitle(context, '通用'),
           const SizedBox(height: 8),
-          _card(
-            context,
-            [
-              _row(context, icon: Icons.backup_outlined, label: '导出护照图片',
-                  onTap: () => ExportSheet.show(context, widget.state)),
-              _divider(p),
-              _row(context, icon: Icons.info_outline, label: '关于足迹',
-                  onTap: () => showAppToast(context, '足迹 · 云游集章册 v0.1.0')),
-            ],
-          ),
+          _card(context, [
+            _row(
+              context,
+              icon: Icons.backup_outlined,
+              label: '导出护照图片',
+              onTap: () => ExportSheet.show(context, widget.state),
+            ),
+            _divider(p),
+            _row(
+              context,
+              icon: Icons.info_outline,
+              label: '关于足迹',
+              onTap: () => showAppToast(context, '足迹 · 云游集章册 v0.1.0'),
+            ),
+          ]),
         ],
       ),
     );
@@ -304,7 +315,11 @@ class _ProfileScreenState extends State<ProfileScreen> {
     final p = AppPalette.of(context);
     return Text(
       t,
-      style: TextStyle(color: p.ink2, fontSize: 13, fontWeight: FontWeight.w600),
+      style: TextStyle(
+        color: p.ink2,
+        fontSize: 13,
+        fontWeight: FontWeight.w600,
+      ),
     );
   }
 
@@ -327,7 +342,9 @@ class _ProfileScreenState extends State<ProfileScreen> {
       contentPadding: const EdgeInsets.symmetric(horizontal: 8),
       leading: Icon(icon, color: p.amber),
       title: Text(label),
-      trailing: trailing ?? Icon(Icons.chevron_right, color: p.ink.withValues(alpha: .4)),
+      trailing:
+          trailing ??
+          Icon(Icons.chevron_right, color: p.ink.withValues(alpha: .4)),
       onTap: onTap,
     );
   }
@@ -397,7 +414,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
           context,
           r.hasChanges
               ? '同步完成：从云端拉回 ${r.pulledStamps} 枚印章 · ${r.pulledMemories} 张明信片'
-                  '${r.pulledDeleted > 0 ? ' · 云端删除 ${r.pulledDeleted} 项' : ''}'
+                    '${r.pulledDeleted > 0 ? ' · 云端删除 ${r.pulledDeleted} 项' : ''}'
               : '已是最新 · 共 ${r.stampCount} 枚印章 / ${r.memoryCount} 张明信片',
         );
       }
@@ -474,10 +491,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
     if (result == null) return;
     await widget.state.setServerToken(result);
     if (context.mounted) {
-      showAppToast(
-        context,
-        result.trim().isEmpty ? '已清除同步口令' : '已保存同步口令',
-      );
+      showAppToast(context, result.trim().isEmpty ? '已清除同步口令' : '已保存同步口令');
     }
   }
 
@@ -510,10 +524,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
     if (result == null) return;
     await widget.state.setServerUrl(result);
     if (context.mounted) {
-      showAppToast(
-        context,
-        result.trim().isEmpty ? '已清除服务器地址' : '已保存服务器地址',
-      );
+      showAppToast(context, result.trim().isEmpty ? '已清除服务器地址' : '已保存服务器地址');
     }
   }
 
@@ -563,7 +574,9 @@ class _EditProfileSheetState extends State<_EditProfileSheet> {
   Widget build(BuildContext context) {
     final p = AppPalette.of(context);
     return Padding(
-      padding: EdgeInsets.only(bottom: MediaQuery.of(context).viewInsets.bottom),
+      padding: EdgeInsets.only(
+        bottom: MediaQuery.of(context).viewInsets.bottom,
+      ),
       child: Container(
         decoration: BoxDecoration(
           color: p.paper2,
