@@ -5,6 +5,7 @@ import 'package:image_picker/image_picker.dart';
 import 'package:path_provider/path_provider.dart';
 
 import '../models/models.dart';
+import 'video_privacy.dart';
 
 /// 软提醒阈值：形式上无上限，超过后弹一次确认仍可继续。
 const int kSoftMediaCount = 30;
@@ -106,8 +107,8 @@ Future<List<MediaItem>> pickAndStoreImages({
 }
 
 /// 选一段视频（相册或相机）。
-/// 隐私说明：照片经 image_picker 重编码（maxWidth/imageQuality）后 EXIF/定位已被剥离；
-/// 视频为原样拷贝（元数据保留），彻底剥离定位需 ffmpeg 重编码，暂缓（见 README 已知限制）。
+/// 照片经 image_picker 重编码后不再带 EXIF/定位。
+/// 视频会去掉 MP4/MOV 里的定位盒子；解析不了的文件保持原样。
 Future<MediaItem?> pickAndStoreVideo(ImageSource source) async {
   return pickAndStoreMedia(source: source, kind: MediaKind.video);
 }
@@ -148,6 +149,9 @@ Future<MediaItem> _storeXFile(
   final name = 'media_${DateTime.now().microsecondsSinceEpoch}$suffix$ext';
   final dest = File('${dir.path}${Platform.pathSeparator}$name');
   await File(src).copy(dest.path);
+  if (kind == MediaKind.video) {
+    await _stripVideoLocation(dest);
+  }
   final size = await dest.length();
   String? thumbPath;
   if (kind == MediaKind.video) {
@@ -159,6 +163,21 @@ Future<MediaItem> _storeXFile(
     byteSize: size,
     thumbPath: thumbPath,
   );
+}
+
+Future<void> _stripVideoLocation(File dest) async {
+  final lower = dest.path.toLowerCase();
+  if (!lower.endsWith('.mp4') &&
+      !lower.endsWith('.mov') &&
+      !lower.endsWith('.m4v')) {
+    return;
+  }
+  try {
+    final original = await dest.readAsBytes();
+    final stripped = stripMp4Location(original);
+    if (stripped == null || identical(stripped, original)) return;
+    await dest.writeAsBytes(stripped, flush: true);
+  } catch (_) {}
 }
 
 /// 生成视频封面帧（失败返回 null，界面回退到播放图标）。

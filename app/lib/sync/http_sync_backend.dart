@@ -31,7 +31,7 @@ class HttpSyncBackend implements SyncBackend {
   Future<SyncSnapshot?> pull() async {
     final resp = await http
         .get(_syncUri, headers: _headers())
-        .timeout(const Duration(seconds: 12));
+        .timeout(const Duration(seconds: 60));
     if (resp.statusCode == 401) {
       throw Exception('鉴权失败：同步口令不正确');
     }
@@ -53,7 +53,7 @@ class HttpSyncBackend implements SyncBackend {
           headers: _headers(json: true),
           body: jsonEncode(snapshot.toJson()),
         )
-        .timeout(const Duration(seconds: 12));
+        .timeout(const Duration(seconds: 60));
     if (resp.statusCode == 401) {
       throw Exception('鉴权失败：同步口令不正确');
     }

@@ -9,6 +9,8 @@ import '../widgets/cover.dart';
 import '../widgets/footprint_map.dart';
 import '../widgets/detail_sheet.dart';
 import '../widgets/glass.dart';
+import '../widgets/journey_ruler.dart';
+import '../widgets/roadbook_sheet.dart';
 import '../widgets/stamp.dart';
 import '../widgets/stamp_album.dart';
 import '../widgets/annual_sheet.dart';
@@ -22,12 +24,14 @@ class PassportScreen extends StatelessWidget {
     required this.state,
     required this.onOpenPassport,
     this.onChangeCover,
+    this.onCheckin,
     this.coverImagePath,
   });
 
   final AppState state;
   final VoidCallback onOpenPassport;
   final VoidCallback? onChangeCover;
+  final void Function(String location)? onCheckin;
   final String? coverImagePath;
 
   @override
@@ -112,9 +116,42 @@ class PassportScreen extends StatelessWidget {
             '步履赴云川，帧里藏山河',
             style: AppFonts.title(p.ink2, size: 15, spacing: 1.5, height: 1.3),
           ),
+          const SizedBox(height: 6),
+          Text(
+            _journalDate(DateTime.now()),
+            style: TextStyle(
+              color: p.ink3,
+              fontSize: 12,
+              letterSpacing: 1.4,
+            ),
+          ),
         ],
       ),
     );
+  }
+
+  String _journalDate(DateTime date) {
+    const digits = ['〇', '一', '二', '三', '四', '五', '六', '七', '八', '九'];
+    const months = [
+      '一',
+      '二',
+      '三',
+      '四',
+      '五',
+      '六',
+      '七',
+      '八',
+      '九',
+      '十',
+      '十一',
+      '十二',
+    ];
+    final year = date.year
+        .toString()
+        .split('')
+        .map((c) => digits[int.parse(c)])
+        .join();
+    return '$year年 · ${months[date.month - 1]}月${date.day}日';
   }
 
   Widget _kicker(AppPalette p, String text) {
@@ -150,15 +187,12 @@ class PassportScreen extends StatelessWidget {
                 ),
               ],
             ),
-            const SizedBox(height: 12),
-            ClipRRect(
-              borderRadius: BorderRadius.circular(4),
-              child: LinearProgressIndicator(
-                value: state.progress,
-                minHeight: 8,
-                backgroundColor: p.fill,
-                valueColor: AlwaysStoppedAnimation<Color>(p.warm),
-              ),
+            const SizedBox(height: 14),
+            JourneyRuler(
+              count: state.cityCount,
+              goal: Seed.goalCities,
+              milestone: Seed.coastalAt,
+              milestoneLabel: Seed.coastalTitle,
             ),
             const SizedBox(height: 10),
             Text(
@@ -221,6 +255,21 @@ class PassportScreen extends StatelessWidget {
               trailing: '${state.stamps.length} 枚',
               onTap: () => AnnualSheet.show(context, state),
             ),
+            Divider(height: 1, color: p.hairline),
+            _entry(
+              context,
+              p,
+              icon: Icons.menu_book_outlined,
+              label: '路书',
+              trailing: state.nextStop == null
+                  ? '翻开一页'
+                  : AppState.wishCity(state.nextStop!),
+              onTap: () => RoadbookSheet.show(
+                context,
+                state,
+                onCheckin: onCheckin,
+              ),
+            ),
           ],
         ),
       ),
@@ -229,11 +278,12 @@ class PassportScreen extends StatelessWidget {
 
   void _openStamp(BuildContext context, Stamp stamp) {
     final ym = '${stamp.year} · ${stamp.month.toString().padLeft(2, '0')}';
+    final visit = AppState.visitOrdinal(state.stamps, stamp);
     DetailSheet.show(
       context,
       hero: Center(child: StampView(stamp: stamp, size: 132)),
       title: stamp.city,
-      meta: ym,
+      meta: visit > 1 ? '$ym · 第 $visit 次' : ym,
       note: stamp.note,
       actionLabel: '分享这枚章',
       onAction: () {

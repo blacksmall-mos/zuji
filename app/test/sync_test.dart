@@ -1,3 +1,5 @@
+import 'dart:convert';
+
 import 'package:flutter_test/flutter_test.dart';
 import 'package:zuji/models/models.dart';
 import 'package:zuji/sync/sync_models.dart';
@@ -424,6 +426,7 @@ void main() {
   test('limitQrText 限制超长备注', () {
     final long = '很长的备注' * 100;
     final limited = limitQrText(long);
-    expect(limited.runes.length, 180);
+    expect(utf8.encode(limited).length, lessThanOrEqualTo(80));
+    expect(limited.endsWith('…'), isTrue);
   });
 }

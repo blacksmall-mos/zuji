@@ -462,6 +462,30 @@ class WishItem {
   bool get hasPlan =>
       planStart.isNotEmpty || planEnd.isNotEmpty || itinerary.isNotEmpty;
 
+  /// 出发不晚于返程，事项按日期升序。已经符合时返回自身。
+  WishItem normalized() {
+    var start = planStart;
+    var end = planEnd;
+    if (start.isNotEmpty && end.isNotEmpty && end.compareTo(start) < 0) {
+      final swap = start;
+      start = end;
+      end = swap;
+    }
+    final items = [...itinerary]..sort((a, b) {
+        if (a.date.isEmpty && b.date.isEmpty) return a.id.compareTo(b.id);
+        if (a.date.isEmpty) return 1;
+        if (b.date.isEmpty) return -1;
+        final byDate = a.date.compareTo(b.date);
+        return byDate != 0 ? byDate : a.id.compareTo(b.id);
+      });
+    final sameOrder = items.length == itinerary.length &&
+        [
+          for (var i = 0; i < items.length; i++) items[i].id == itinerary[i].id,
+        ].every((ok) => ok);
+    if (start == planStart && end == planEnd && sameOrder) return this;
+    return copyWith(planStart: start, planEnd: end, itinerary: items);
+  }
+
   Map<String, dynamic> toJson() => {
         'id': id,
         'title': title,
@@ -594,6 +618,71 @@ class TravelBadge {
   final int target;
 }
 
+/// 一段旅程的补充信息（按 trip 名称关联印章 / 明信片 / 票据）。
+class TripInfo {
+  const TripInfo({
+    required this.name,
+    this.startDate = '',
+    this.endDate = '',
+    this.note = '',
+    this.updatedAtMs = 0,
+  });
+
+  final String name;
+
+  /// 出发 / 返程日期（YYYY-MM-DD；空则未设置）。
+  final String startDate;
+  final String endDate;
+
+  /// 这一趟的一句话备注。
+  final String note;
+  final int updatedAtMs;
+
+  bool get hasDates => startDate.isNotEmpty || endDate.isNotEmpty;
+
+  /// 还没写完：缺出发/返程日期，或还没写备注。
+  bool get isUnfinished =>
+      startDate.isEmpty || endDate.isEmpty || note.trim().isEmpty;
+
+  String get rangeLabel {
+    if (startDate.isEmpty && endDate.isEmpty) return '日期未记录';
+    if (startDate.isEmpty) return '至 $endDate';
+    if (endDate.isEmpty) return '$startDate 出发';
+    return '$startDate — $endDate';
+  }
+
+  Map<String, dynamic> toJson() => {
+        'name': name,
+        'startDate': startDate,
+        'endDate': endDate,
+        'note': note,
+        'updatedAtMs': updatedAtMs,
+      };
+
+  factory TripInfo.fromJson(Map<String, dynamic> j) => TripInfo(
+        name: (j['name'] as String?) ?? '',
+        startDate: (j['startDate'] as String?) ?? '',
+        endDate: (j['endDate'] as String?) ?? '',
+        note: (j['note'] as String?) ?? '',
+        updatedAtMs: (j['updatedAtMs'] as num?)?.toInt() ?? 0,
+      );
+
+  TripInfo copyWith({
+    String? name,
+    String? startDate,
+    String? endDate,
+    String? note,
+    int? updatedAtMs,
+  }) =>
+      TripInfo(
+        name: name ?? this.name,
+        startDate: startDate ?? this.startDate,
+        endDate: endDate ?? this.endDate,
+        note: note ?? this.note,
+        updatedAtMs: updatedAtMs ?? this.updatedAtMs,
+      );
+}
+
 /// 票据与纪念的分类。
 enum ReceiptCategory { train, ticket, boarding, hotel, other }
 
@@ -617,6 +706,8 @@ class Receipt {
     this.date = '',
     this.note = '',
     this.imagePath = '',
+    this.amount,
+    this.trip = '',
   });
 
   final String id;
@@ -631,7 +722,19 @@ class Receipt {
   /// 照片路径（应用文档目录）。
   final String imagePath;
 
+  /// 金额（元；null 表示没填）。
+  final double? amount;
+
+  /// 归属的旅程名（同「这一趟」；空则未归入旅程）。
+  final String trip;
+
   String get displayTitle => title.trim().isEmpty ? category.label : title;
+
+  String get amountLabel {
+    final a = amount;
+    if (a == null) return '';
+    return a == a.roundToDouble() ? '¥${a.toStringAsFixed(0)}' : '¥${a.toStringAsFixed(2)}';
+  }
 
   Map<String, dynamic> toJson() => {
         'id': id,
@@ -641,6 +744,8 @@ class Receipt {
         'date': date,
         'note': note,
         'imagePath': imagePath,
+        'amount': amount,
+        'trip': trip,
       };
 
   factory Receipt.fromJson(Map<String, dynamic> j) => Receipt(
@@ -653,6 +758,8 @@ class Receipt {
         date: (j['date'] as String?) ?? '',
         note: (j['note'] as String?) ?? '',
         imagePath: (j['imagePath'] as String?) ?? '',
+        amount: (j['amount'] as num?)?.toDouble(),
+        trip: (j['trip'] as String?) ?? '',
       );
 
   Receipt copyWith({
@@ -662,6 +769,8 @@ class Receipt {
     String? note,
     String? imagePath,
     int? updatedAtMs,
+    double? amount,
+    String? trip,
   }) =>
       Receipt(
         id: id,
@@ -671,5 +780,7 @@ class Receipt {
         date: date ?? this.date,
         note: note ?? this.note,
         imagePath: imagePath ?? this.imagePath,
+        amount: amount ?? this.amount,
+        trip: trip ?? this.trip,
       );
 }

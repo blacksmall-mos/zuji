@@ -119,6 +119,15 @@ class _StampEditorState extends State<_StampEditor> {
   late final _city = TextEditingController(text: widget.stamp.city);
   late final _note = TextEditingController(text: widget.stamp.note);
   late final _trip = TextEditingController(text: widget.stamp.trip);
+  late DateTime _date = _stampDate(widget.stamp);
+
+  static DateTime _stampDate(Stamp stamp) {
+    final raw = DateTime(stamp.year, stamp.month, stamp.day);
+    final today = DateTime.now();
+    final last = DateTime(today.year, today.month, today.day);
+    if (raw.isAfter(last)) return last;
+    return raw;
+  }
 
   @override
   void dispose() {
@@ -136,6 +145,20 @@ class _StampEditorState extends State<_StampEditor> {
       child: Column(
         children: [
           TextField(controller: _city, decoration: _dec('城市')),
+          const SizedBox(height: 12),
+          SizedBox(
+            width: double.infinity,
+            child: OutlinedButton(
+              onPressed: _pickDate,
+              style: OutlinedButton.styleFrom(
+                minimumSize: const Size.fromHeight(48),
+                alignment: Alignment.centerLeft,
+              ),
+              child: Text(
+                '盖章日期  ${_date.year}-${_date.month.toString().padLeft(2, '0')}-${_date.day.toString().padLeft(2, '0')}',
+              ),
+            ),
+          ),
           const SizedBox(height: 12),
           TextField(controller: _note, maxLines: 2, decoration: _dec('备注')),
           const SizedBox(height: 12),
@@ -156,6 +179,22 @@ class _StampEditorState extends State<_StampEditor> {
     );
   }
 
+  Future<void> _pickDate() async {
+    final today = DateTime.now();
+    final last = DateTime(today.year, today.month, today.day);
+    final picked = await showDatePicker(
+      context: context,
+      initialDate: _date,
+      firstDate: DateTime(1990),
+      lastDate: last,
+      helpText: '盖章日期',
+      cancelText: '取消',
+      confirmText: '确定',
+    );
+    if (picked == null) return;
+    setState(() => _date = picked);
+  }
+
   Future<void> _save() async {
     final city = _city.text.trim();
     if (city.isEmpty) return;
@@ -163,9 +202,9 @@ class _StampEditorState extends State<_StampEditor> {
       id: widget.stamp.id,
       updatedAtMs: widget.stamp.updatedAtMs,
       city: city,
-      year: widget.stamp.year,
-      month: widget.stamp.month,
-      day: widget.stamp.day,
+      year: _date.year,
+      month: _date.month,
+      day: _date.day,
       mark: widget.stamp.mark,
       rot: widget.stamp.rot,
       note: _note.text.trim(),

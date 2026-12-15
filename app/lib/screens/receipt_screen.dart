@@ -28,7 +28,7 @@ class _ReceiptScreenState extends State<ReceiptScreen> {
       context: context,
       isScrollControlled: true,
       backgroundColor: Colors.transparent,
-      builder: (_) => const _ReceiptSheet(),
+      builder: (_) => _ReceiptSheet(trips: widget.state.tripNames),
     );
     if (r == null) return;
     await widget.state.addReceipt(r);
@@ -40,7 +40,10 @@ class _ReceiptScreenState extends State<ReceiptScreen> {
       context: context,
       isScrollControlled: true,
       backgroundColor: Colors.transparent,
-      builder: (_) => _ReceiptSheet(receipt: receipt),
+      builder: (_) => _ReceiptSheet(
+        receipt: receipt,
+        trips: widget.state.tripNames,
+      ),
     );
     if (r == null) return;
     await widget.state.updateReceipt(r);
@@ -87,6 +90,12 @@ class _ReceiptScreenState extends State<ReceiptScreen> {
           final list = _filter == null
               ? all
               : all.where((r) => r.category == _filter).toList();
+          final totals = <String, double>{};
+          for (final r in all) {
+            if (r.amount == null) continue;
+            final key = r.trip.trim().isEmpty ? '未归入旅程' : r.trip.trim();
+            totals[key] = (totals[key] ?? 0) + r.amount!;
+          }
           return Column(
             children: [
               SizedBox(
@@ -110,11 +119,15 @@ class _ReceiptScreenState extends State<ReceiptScreen> {
                             ? '点右下角「添加票据」，把车票、门票、登机牌拍下来收进护照。'
                             : '换个分类看看，或点右下角添加一张。',
                       )
-                    : ListView.separated(
+                    : ListView(
                         padding: const EdgeInsets.fromLTRB(16, 4, 16, 110),
-                        itemCount: list.length,
-                        separatorBuilder: (_, _) => const SizedBox(height: 12),
-                        itemBuilder: (context, i) => _card(list[i]),
+                        children: [
+                          if (totals.isNotEmpty) _totalsCard(totals),
+                          for (final r in list) ...[
+                            _card(r),
+                            const SizedBox(height: 12),
+                          ],
+                        ],
                       ),
               ),
             ],
@@ -147,6 +160,55 @@ class _ReceiptScreenState extends State<ReceiptScreen> {
         ),
         side: BorderSide(color: p.hairline),
         backgroundColor: p.paper2,
+      ),
+    );
+  }
+
+  Widget _totalsCard(Map<String, double> totals) {
+    final p = AppPalette.of(context);
+    String money(double v) =>
+        v == v.roundToDouble() ? '¥${v.toStringAsFixed(0)}' : '¥${v.toStringAsFixed(2)}';
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 12),
+      child: GlassCard(
+        padding: const EdgeInsets.fromLTRB(14, 12, 14, 12),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Row(
+              children: [
+                Icon(Icons.summarize_outlined, color: p.warm, size: 18),
+                const SizedBox(width: 8),
+                Text('按趟合计', style: Theme.of(context).textTheme.titleMedium),
+              ],
+            ),
+            const SizedBox(height: 6),
+            for (final e in totals.entries)
+              Padding(
+                padding: const EdgeInsets.only(top: 4),
+                child: Row(
+                  children: [
+                    Expanded(
+                      child: Text(
+                        e.key,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: TextStyle(color: p.ink2, fontSize: 13),
+                      ),
+                    ),
+                    Text(
+                      money(e.value),
+                      style: TextStyle(
+                        color: p.warm,
+                        fontSize: 13,
+                        fontWeight: FontWeight.w700,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+          ],
+        ),
       ),
     );
   }
@@ -214,6 +276,29 @@ class _ReceiptScreenState extends State<ReceiptScreen> {
                         r.displayTitle,
                         style: Theme.of(context).textTheme.titleMedium,
                       ),
+                      if (r.trip.trim().isNotEmpty || r.amount != null) ...[
+                        const SizedBox(height: 4),
+                        Wrap(
+                          spacing: 10,
+                          runSpacing: 2,
+                          children: [
+                            if (r.trip.trim().isNotEmpty)
+                              Text(
+                                '这一趟 · ${r.trip.trim()}',
+                                style: TextStyle(color: p.ink3, fontSize: 12),
+                              ),
+                            if (r.amount != null)
+                              Text(
+                                r.amountLabel,
+                                style: TextStyle(
+                                  color: p.warm,
+                                  fontSize: 12,
+                                  fontWeight: FontWeight.w700,
+                                ),
+                              ),
+                          ],
+                        ),
+                      ],
                       if (r.note.isNotEmpty) ...[
                         const SizedBox(height: 4),
                         Text(
@@ -239,9 +324,10 @@ class _ReceiptScreenState extends State<ReceiptScreen> {
 }
 
 class _ReceiptSheet extends StatefulWidget {
-  const _ReceiptSheet({this.receipt});
+  const _ReceiptSheet({this.receipt, this.trips = const []});
 
   final Receipt? receipt;
+  final List<String> trips;
 
   @override
   State<_ReceiptSheet> createState() => _ReceiptSheetState();
@@ -250,9 +336,11 @@ class _ReceiptSheet extends StatefulWidget {
 class _ReceiptSheetState extends State<_ReceiptSheet> {
   late final TextEditingController _title;
   late final TextEditingController _note;
+  late final TextEditingController _amount;
   late ReceiptCategory _category;
   late String _date;
   late String _imagePath;
+  late String _trip;
   bool _picking = false;
 
   @override
@@ -261,15 +349,25 @@ class _ReceiptSheetState extends State<_ReceiptSheet> {
     final r = widget.receipt;
     _title = TextEditingController(text: r?.title ?? '');
     _note = TextEditingController(text: r?.note ?? '');
+    final a = r?.amount;
+    _amount = TextEditingController(
+      text: a == null
+          ? ''
+          : (a == a.roundToDouble()
+              ? a.toStringAsFixed(0)
+              : a.toStringAsFixed(2)),
+    );
     _category = r?.category ?? ReceiptCategory.ticket;
     _date = r?.date ?? _today();
     _imagePath = r?.imagePath ?? '';
+    _trip = r?.trip ?? '';
   }
 
   @override
   void dispose() {
     _title.dispose();
     _note.dispose();
+    _amount.dispose();
     super.dispose();
   }
 
@@ -333,6 +431,9 @@ class _ReceiptSheetState extends State<_ReceiptSheet> {
   void _submit() {
     final title = _title.text.trim();
     final base = widget.receipt;
+    final raw = _amount.text.trim().replaceAll(',', '.');
+    final parsed = raw.isEmpty ? null : double.tryParse(raw);
+    final amount = (parsed == null || parsed < 0) ? null : parsed;
     final receipt = Receipt(
       id: base?.id ?? '',
       updatedAtMs: DateTime.now().millisecondsSinceEpoch,
@@ -341,6 +442,8 @@ class _ReceiptSheetState extends State<_ReceiptSheet> {
       date: _date,
       note: _note.text.trim(),
       imagePath: _imagePath,
+      amount: amount,
+      trip: _trip.trim(),
     );
     Navigator.of(context).pop(receipt);
   }
@@ -441,6 +544,48 @@ class _ReceiptSheetState extends State<_ReceiptSheet> {
                       label: Text(_date.isEmpty ? '选择日期' : _date),
                     ),
                   ),
+                ],
+              ),
+              const SizedBox(height: 12),
+              TextField(
+                controller: _amount,
+                keyboardType:
+                    const TextInputType.numberWithOptions(decimal: true),
+                decoration: const InputDecoration(
+                  labelText: '金额（可选）',
+                  prefixText: '¥ ',
+                  hintText: '如 128 或 35.5',
+                  border: OutlineInputBorder(
+                    borderRadius: BorderRadius.all(Radius.circular(12)),
+                  ),
+                ),
+              ),
+              const SizedBox(height: 12),
+              Text(
+                '归入这一趟（可选）',
+                style: TextStyle(color: p.ink3, fontSize: 12),
+              ),
+              const SizedBox(height: 6),
+              Wrap(
+                spacing: 8,
+                runSpacing: 8,
+                children: [
+                  ChoiceChip(
+                    label: const Text('不归入'),
+                    selected: _trip.trim().isEmpty,
+                    showCheckmark: false,
+                    onSelected: (_) => setState(() => _trip = ''),
+                  ),
+                  for (final t in {
+                    ...widget.trips,
+                    if (_trip.trim().isNotEmpty) _trip.trim(),
+                  })
+                    ChoiceChip(
+                      label: Text(t),
+                      selected: _trip.trim() == t,
+                      showCheckmark: false,
+                      onSelected: (_) => setState(() => _trip = t),
+                    ),
                 ],
               ),
               const SizedBox(height: 12),

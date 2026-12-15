@@ -5,6 +5,7 @@ import 'package:image_picker/image_picker.dart';
 
 import '../widgets/brand_splash.dart';
 import '../state/app_state.dart';
+import '../widgets/badge_unlock.dart';
 import '../sync/http_sync_backend.dart';
 import '../sync/sync_models.dart';
 import '../sync/sync_service.dart';
@@ -13,6 +14,7 @@ import '../theme/colors.dart';
 import '../widgets/cover.dart';
 import '../widgets/glass.dart';
 import '../widgets/passport_sheet.dart';
+import '../widgets/stamp_ceremony.dart';
 import 'checkin_sheet.dart';
 import 'memory_screen.dart';
 import 'passport_screen.dart';
@@ -62,6 +64,8 @@ class _HomeShellState extends State<HomeShell> {
   }
 
   Future<void> _openCheckin({String? initialLocation}) async {
+    final beforeBadges =
+        _appState.unlockedBadges.map((b) => b.id).toSet();
     final loc = await showModalBottomSheet<String>(
       context: context,
       isScrollControlled: true,
@@ -72,7 +76,25 @@ class _HomeShellState extends State<HomeShell> {
       ),
     );
     if (loc != null && mounted) {
-      showAppToast(context, '已盖下「$loc」印章 ✨');
+      final fresh = _appState.stamps.where((s) => s.city == loc);
+      if (fresh.isNotEmpty) {
+        final stamp = fresh.first;
+        await StampCeremony.show(
+          context,
+          stamp,
+          visit: AppState.visitOrdinal(_appState.stamps, stamp),
+        );
+      } else {
+        showAppToast(context, '已盖下「$loc」印章');
+      }
+      if (mounted) {
+        final freshBadges = _appState.unlockedBadges
+            .where((b) => !beforeBadges.contains(b.id))
+            .toList();
+        if (freshBadges.isNotEmpty) {
+          await BadgeUnlockOverlay.show(context, freshBadges);
+        }
+      }
     }
   }
 
@@ -125,6 +147,7 @@ class _HomeShellState extends State<HomeShell> {
               coverImagePath: _appState.coverImagePath,
               onOpenPassport: _openPassport,
               onChangeCover: _openCoverSheet,
+              onCheckin: (loc) => _openCheckin(initialLocation: loc),
             ),
             MemoryScreen(state: _appState),
             const SizedBox.shrink(), // 打卡走弹层

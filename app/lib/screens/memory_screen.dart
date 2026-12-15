@@ -15,6 +15,7 @@ import '../widgets/glass.dart';
 import '../widgets/photo_gallery.dart';
 import '../widgets/postcard_art.dart';
 import '../widgets/share_postcard.dart';
+import '../widgets/trip_sheet.dart';
 
 /// 回忆页：明信片墙。
 class MemoryScreen extends StatefulWidget {
@@ -40,6 +41,7 @@ class MemoryScreen extends StatefulWidget {
 class _MemoryScreenState extends State<MemoryScreen> {
   final TextEditingController _searchCtrl = TextEditingController();
   String _query = '';
+  final Set<String> _openTrips = <String>{};
 
   AppState get state => widget.state;
   bool get pushed => widget.pushed;
@@ -231,23 +233,56 @@ class _MemoryScreenState extends State<MemoryScreen> {
       map[key]!.add(m);
     }
     final groups = [for (final k in order) MapEntry(k, map[k]!)];
+    final forceOpen = _query.trim().isNotEmpty;
     return [
-      for (final g in groups) ...[
+      if (!forceOpen)
         SliverToBoxAdapter(
-          child: _tripHeader(context, p, g.key, g.value.length),
-        ),
-        SliverPadding(
-          padding: const EdgeInsets.fromLTRB(20, 0, 20, 4),
-          sliver: SliverList(
-            delegate: SliverChildBuilderDelegate(
-              (context, i) => Padding(
-                padding: const EdgeInsets.only(bottom: 16),
-                child: _postcard(context, p, g.value[i]),
-              ),
-              childCount: g.value.length,
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(20, 0, 20, 4),
+            child: Text(
+              '轻点一趟旅程，翻开这段路。',
+              style: TextStyle(color: p.ink3, fontSize: 12),
             ),
           ),
         ),
+      for (final g in groups) ...[
+        Builder(builder: (context) {
+          final open = forceOpen || _openTrips.contains(g.key);
+          return SliverToBoxAdapter(
+            child: _tripHeader(
+              context,
+              p,
+              g.key,
+              g.value.length,
+              expanded: open,
+              onTap: () => setState(() {
+                if (_openTrips.contains(g.key)) {
+                  _openTrips.remove(g.key);
+                } else {
+                  _openTrips.add(g.key);
+                }
+              }),
+            ),
+          );
+        }),
+        if (forceOpen || _openTrips.contains(g.key))
+          SliverPadding(
+            padding: const EdgeInsets.fromLTRB(20, 0, 20, 4),
+            sliver: SliverList(
+              delegate: SliverChildBuilderDelegate(
+                (context, i) => Padding(
+                  padding: const EdgeInsets.only(bottom: 16),
+                  child: _threaded(
+                    p,
+                    first: i == 0,
+                    last: i == g.value.length - 1,
+                    child: _postcard(context, p, g.value[i]),
+                  ),
+                ),
+                childCount: g.value.length,
+              ),
+            ),
+          ),
       ],
       SliverToBoxAdapter(child: SizedBox(height: pushed ? 40 : 112)),
     ];
@@ -262,31 +297,146 @@ class _MemoryScreenState extends State<MemoryScreen> {
     BuildContext context,
     AppPalette p,
     String trip,
-    int count,
+    int count, {
+    required bool expanded,
+    required VoidCallback onTap,
+  }
   ) {
+    final info = state.tripInfo(trip);
+    final spent = state.tripSpent(trip);
+    final money = spent == spent.roundToDouble()
+        ? spent.toStringAsFixed(0)
+        : spent.toStringAsFixed(2);
     return Padding(
-      padding: const EdgeInsets.fromLTRB(20, 16, 20, 10),
-      child: Row(
-        children: [
-          Container(
-            width: 4,
-            height: 18,
-            decoration: BoxDecoration(
-              color: p.warm,
-              borderRadius: BorderRadius.circular(2),
+      padding: const EdgeInsets.fromLTRB(20, 12, 20, 6),
+      child: Material(
+        color: Colors.transparent,
+        child: InkWell(
+          borderRadius: BorderRadius.circular(14),
+          onTap: onTap,
+          child: Padding(
+            padding: const EdgeInsets.symmetric(vertical: 4),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Row(
+                  children: [
+                    Container(
+                      width: 4,
+                      height: 18,
+                      decoration: BoxDecoration(
+                        color: p.warm,
+                        borderRadius: BorderRadius.circular(2),
+                      ),
+                    ),
+                    const SizedBox(width: 10),
+                    Expanded(
+                      child: Text(
+                        trip,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: Theme.of(context).textTheme.titleLarge,
+                      ),
+                    ),
+                    const SizedBox(width: 6),
+                    Text('$count 张',
+                        style: TextStyle(color: p.ink3, fontSize: 13)),
+                    IconButton(
+                      tooltip: '编辑这段旅程',
+                      onPressed: () => TripSheet.show(
+                        context,
+                        state,
+                        trip,
+                        onSaved: () {
+                          if (mounted) setState(() {});
+                        },
+                      ),
+                      icon: Icon(Icons.edit_outlined, color: p.ink3, size: 18),
+                      visualDensity: VisualDensity.compact,
+                      constraints:
+                          const BoxConstraints(minWidth: 36, minHeight: 36),
+                    ),
+                    AnimatedRotation(
+                      turns: expanded ? 0.5 : 0,
+                      duration: const Duration(milliseconds: 220),
+                      child: Icon(Icons.expand_more, color: p.ink3, size: 22),
+                    ),
+                  ],
+                ),
+                Padding(
+                  padding: const EdgeInsets.only(left: 14, top: 2),
+                  child: Wrap(
+                    spacing: 10,
+                    runSpacing: 4,
+                    crossAxisAlignment: WrapCrossAlignment.center,
+                    children: [
+                      if (info != null && info.hasDates)
+                        Text(
+                          info.rangeLabel,
+                          style: TextStyle(color: p.ink2, fontSize: 12),
+                        ),
+                      if (spent > 0)
+                        Text(
+                          '票据合计 ¥$money',
+                          style: TextStyle(
+                            color: p.warm,
+                            fontSize: 12,
+                            fontWeight: FontWeight.w600,
+                          ),
+                        ),
+                      if (info == null || info.isUnfinished)
+                        Text(
+                          '这一趟还没写完',
+                          style: TextStyle(
+                            color: p.warm,
+                            fontSize: 12,
+                            fontStyle: FontStyle.italic,
+                          ),
+                        ),
+                    ],
+                  ),
+                ),
+                if (info != null && info.note.trim().isNotEmpty)
+                  Padding(
+                    padding: const EdgeInsets.only(left: 14, top: 4),
+                    child: Text(
+                      info.note.trim(),
+                      maxLines: 2,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(color: p.ink2, fontSize: 13),
+                    ),
+                  ),
+              ],
             ),
           ),
-          const SizedBox(width: 10),
-          Expanded(
-            child: Text(
-              trip,
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-              style: Theme.of(context).textTheme.titleLarge,
+        ),
+      ),
+    );
+  }
+
+  Widget _threaded(
+    AppPalette p, {
+    required bool first,
+    required bool last,
+    required Widget child,
+  }) {
+    return IntrinsicHeight(
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          SizedBox(
+            width: 22,
+            child: CustomPaint(
+              painter: _ThreadPainter(
+                color: p.stampRed,
+                knot: p.warm,
+                first: first,
+                last: last,
+              ),
             ),
           ),
           const SizedBox(width: 8),
-          Text('$count 张', style: TextStyle(color: p.ink3, fontSize: 13)),
+          Expanded(child: child),
         ],
       ),
     );
@@ -663,4 +813,44 @@ class _MemoryScreenState extends State<MemoryScreen> {
     };
     return Icon(map[icon], color: color, size: 40);
   }
+}
+
+/// 明信片左侧的装订线：上下相连，每张卡片一颗结。
+class _ThreadPainter extends CustomPainter {
+  const _ThreadPainter({
+    required this.color,
+    required this.knot,
+    required this.first,
+    required this.last,
+  });
+
+  final Color color;
+  final Color knot;
+  final bool first;
+  final bool last;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final x = size.width / 2;
+    final line = Paint()
+      ..color = color.withValues(alpha: .45)
+      ..strokeWidth = 1.2
+      ..strokeCap = StrokeCap.round;
+    final top = first ? 18.0 : 0.0;
+    final bottom = last ? 22.0 : size.height;
+    canvas.drawLine(Offset(x, top), Offset(x, bottom), line);
+    canvas.drawCircle(Offset(x, 18), 4.2, Paint()..color = knot);
+    canvas.drawCircle(
+      Offset(x, 18),
+      4.2,
+      Paint()
+        ..color = color
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = 1,
+    );
+  }
+
+  @override
+  bool shouldRepaint(covariant _ThreadPainter old) =>
+      old.first != first || old.last != last || old.color != color;
 }

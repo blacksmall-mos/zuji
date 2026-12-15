@@ -11,7 +11,7 @@ const SYNC_TOKEN = (process.env.SYNC_TOKEN || '').trim();
 const DATA_DIR = path.join(__dirname, 'data');
 const SNAPSHOT_FILE = path.join(DATA_DIR, 'snapshot.json');
 
-app.use(express.json({ limit: '16mb' }));
+app.use(express.json({ limit: '48mb' }));
 
 // 简单共享口令鉴权：服务端设置了 SYNC_TOKEN 时，
 // /sync 接口要求请求头 x-sync-token 与之一致；/health 保持开放用于探活。

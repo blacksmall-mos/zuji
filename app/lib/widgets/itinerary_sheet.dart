@@ -37,7 +37,12 @@ class _ItinerarySheetState extends State<_ItinerarySheet> {
   @override
   void initState() {
     super.initState();
-    _wish = widget.wish;
+    _wish = widget.wish.normalized();
+    if (!identical(_wish, widget.wish)) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) _save();
+      });
+    }
   }
 
   Future<void> _save() async {
@@ -48,13 +53,19 @@ class _ItinerarySheetState extends State<_ItinerarySheet> {
       '${d.year}-${d.month.toString().padLeft(2, '0')}-${d.day.toString().padLeft(2, '0')}';
 
   Future<void> _pickDate({required bool start}) async {
-    final raw = start ? _wish.planStart : _wish.planEnd;
-    final initial = DateTime.tryParse(raw) ?? DateTime.now();
+    final startDt = DateTime.tryParse(_wish.planStart);
+    final endDt = DateTime.tryParse(_wish.planEnd);
+    final first = start ? DateTime(2000) : (startDt ?? DateTime(2000));
+    final last = start ? (endDt ?? DateTime(2100)) : DateTime(2100);
+    var initial = DateTime.tryParse(start ? _wish.planStart : _wish.planEnd) ??
+        DateTime.now();
+    if (initial.isBefore(first)) initial = first;
+    if (initial.isAfter(last)) initial = last;
     final picked = await showDatePicker(
       context: context,
       initialDate: initial,
-      firstDate: DateTime(2000),
-      lastDate: DateTime(2100),
+      firstDate: first,
+      lastDate: last,
       helpText: start ? '选择出发日期' : '选择返程日期',
       cancelText: '取消',
       confirmText: '确定',

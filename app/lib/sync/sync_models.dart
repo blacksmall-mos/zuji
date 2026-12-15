@@ -17,10 +17,12 @@ class SyncSnapshot {
     this.wishlist = const [],
     this.collections = const [],
     this.receipts = const [],
+    this.trips = const [],
     this.profileName = '旅行者',
     this.profileSignature = '',
     this.avatarPath,
     this.profileUpdatedAtMs = 0,
+    this.mediaFiles = const {},
   });
 
   /// 最后写入该快照的设备 ID。
@@ -45,12 +47,16 @@ class SyncSnapshot {
   final List<WishItem> wishlist;
   final List<ThemeCollection> collections;
   final List<Receipt> receipts;
+  final List<TripInfo> trips;
 
   /// 个人资料（昵称/个签/头像，LWW 用 updatedAtMs）。
   final String profileName;
   final String profileSignature;
   final String? avatarPath;
   final int profileUpdatedAtMs;
+
+  /// 图片文件：快照里的路径 → base64。视频不放进这里。
+  final Map<String, String> mediaFiles;
 
   /// 服务端还没有任何数据时的基线快照。
   factory SyncSnapshot.empty() => const SyncSnapshot(
@@ -75,10 +81,12 @@ class SyncSnapshot {
         'wishlist': wishlist.map((e) => e.toJson()).toList(),
         'collections': collections.map((e) => e.toJson()).toList(),
         'receipts': receipts.map((e) => e.toJson()).toList(),
+        'trips': trips.map((e) => e.toJson()).toList(),
         'profileName': profileName,
         'profileSignature': profileSignature,
         'avatarPath': avatarPath,
         'profileUpdatedAtMs': profileUpdatedAtMs,
+        if (mediaFiles.isNotEmpty) 'mediaFiles': mediaFiles,
       };
 
   factory SyncSnapshot.fromJson(Map<String, dynamic> j) => SyncSnapshot(
@@ -108,10 +116,65 @@ class SyncSnapshot {
             .whereType<Map>()
             .map((e) => Receipt.fromJson(Map<String, dynamic>.from(e)))
             .toList(),
+        trips: ((j['trips'] as List?) ?? const [])
+            .whereType<Map>()
+            .map((e) => TripInfo.fromJson(Map<String, dynamic>.from(e)))
+            .toList(),
         profileName: (j['profileName'] as String?) ?? '旅行者',
         profileSignature: (j['profileSignature'] as String?) ?? '',
         avatarPath: j['avatarPath'] as String?,
         profileUpdatedAtMs: (j['profileUpdatedAtMs'] as num?)?.toInt() ?? 0,
+        mediaFiles: _parseMedia(j['mediaFiles']),
+      );
+
+  static Map<String, String> _parseMedia(Object? raw) {
+    if (raw is! Map) return const {};
+    final out = <String, String>{};
+    raw.forEach((k, v) {
+      if (v is String && v.isNotEmpty) out[k.toString()] = v;
+    });
+    return out;
+  }
+
+  SyncSnapshot copyWith({
+    String? deviceId,
+    int? exportedAt,
+    List<Stamp>? stamps,
+    List<Memory>? memories,
+    String? coverColorId,
+    String? coverImagePath,
+    int? coverUpdatedAtMs,
+    Map<String, int>? deletedAt,
+    List<WishItem>? wishlist,
+    List<ThemeCollection>? collections,
+    List<Receipt>? receipts,
+    List<TripInfo>? trips,
+    String? profileName,
+    String? profileSignature,
+    String? avatarPath,
+    int? profileUpdatedAtMs,
+    Map<String, String>? mediaFiles,
+    bool clearCover = false,
+    bool clearAvatar = false,
+  }) =>
+      SyncSnapshot(
+        deviceId: deviceId ?? this.deviceId,
+        exportedAt: exportedAt ?? this.exportedAt,
+        stamps: stamps ?? this.stamps,
+        memories: memories ?? this.memories,
+        coverColorId: coverColorId ?? this.coverColorId,
+        coverImagePath: clearCover ? coverImagePath : (coverImagePath ?? this.coverImagePath),
+        coverUpdatedAtMs: coverUpdatedAtMs ?? this.coverUpdatedAtMs,
+        deletedAt: deletedAt ?? this.deletedAt,
+        wishlist: wishlist ?? this.wishlist,
+        collections: collections ?? this.collections,
+        receipts: receipts ?? this.receipts,
+        trips: trips ?? this.trips,
+        profileName: profileName ?? this.profileName,
+        profileSignature: profileSignature ?? this.profileSignature,
+        avatarPath: clearAvatar ? avatarPath : (avatarPath ?? this.avatarPath),
+        profileUpdatedAtMs: profileUpdatedAtMs ?? this.profileUpdatedAtMs,
+        mediaFiles: mediaFiles ?? this.mediaFiles,
       );
 
   static Map<String, int> _parseDeleted(Object? raw) {
@@ -146,10 +209,12 @@ class SyncSnapshot {
         deleted,
       ),
       receipts: _purgeReceipts(_mergeReceipts(a.receipts, b.receipts), deleted),
+      trips: _mergeTrips(a.trips, b.trips),
       profileName: profileOwner.profileName,
       profileSignature: profileOwner.profileSignature,
       avatarPath: profileOwner.avatarPath,
       profileUpdatedAtMs: profileOwner.profileUpdatedAtMs,
+      mediaFiles: {...b.mediaFiles, ...a.mediaFiles},
     );
   }
 
@@ -260,6 +325,16 @@ class SyncSnapshot {
       ..sort((x, y) => y.updatedAtMs.compareTo(x.updatedAtMs));
   }
 
+  static List<TripInfo> _mergeTrips(List<TripInfo> a, List<TripInfo> b) {
+    final map = <String, TripInfo>{};
+    for (final t in [...a, ...b]) {
+      final cur = map[t.name];
+      if (cur == null || t.updatedAtMs > cur.updatedAtMs) map[t.name] = t;
+    }
+    return map.values.toList()
+      ..sort((x, y) => y.updatedAtMs.compareTo(x.updatedAtMs));
+  }
+
   static List<Receipt> _purgeReceipts(
     List<Receipt> items,
     Map<String, int> deleted,
@@ -281,6 +356,7 @@ class SyncReport {
     this.pulledWishlist = 0,
     this.pulledCollections = 0,
     this.pulledReceipts = 0,
+    this.pulledTrips = 0,
     this.profilePulled = false,
   });
 
@@ -298,6 +374,7 @@ class SyncReport {
   final int pulledWishlist;
   final int pulledCollections;
   final int pulledReceipts;
+  final int pulledTrips;
 
   /// 昵称/个签/头像是否从云端更新。
   final bool profilePulled;
@@ -309,5 +386,6 @@ class SyncReport {
       pulledWishlist > 0 ||
       pulledCollections > 0 ||
       pulledReceipts > 0 ||
+      pulledTrips > 0 ||
       profilePulled;
 }

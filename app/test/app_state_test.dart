@@ -78,6 +78,18 @@ void main() {
       expect(s2.city, '大理（改）');
       expect(s2.checkinId, stamp.checkinId);
       expect(s2.trip, '云南之旅');
+      expect(state.memories.first.title, '大理（改） · 刚刚到过');
+    });
+
+    test('updateStamp 改日期后路书不再停在旧日', () async {
+      final state = await freshState();
+      await state.addCheckin(city: '大理', mark: StampMark.mountain, note: 'x');
+      final stamp = state.stamps.first;
+      await state.updateStamp(stamp.copyWith(year: 2024, month: 8, day: 16));
+      final saved = state.stamps.firstWhere((s) => s.id == stamp.id);
+      expect(saved.day, 16);
+      expect(saved.month, 8);
+      expect(state.memories.first.meta, contains('2024 年 8 月'));
     });
   });
 

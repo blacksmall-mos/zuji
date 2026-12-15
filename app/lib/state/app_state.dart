@@ -40,6 +40,7 @@ class AppState extends ChangeNotifier {
   static const _kServerToken = 'zuji.serverToken';
   static const _kDeleted = 'zuji.deleted';
   static const _kReceipts = 'zuji.receipts';
+  static const _kTrips = 'zuji.trips';
 
   late CoverColor _coverColor;
   late List<Stamp> _stamps;
@@ -47,6 +48,7 @@ class AppState extends ChangeNotifier {
   late List<WishItem> _wishlist;
   late List<ThemeCollection> _collections;
   List<Receipt> _receipts = <Receipt>[];
+  List<TripInfo> _trips = <TripInfo>[];
   String _name = '旅行者';
   String _signature = '';
   String? _avatarPath;
@@ -67,6 +69,74 @@ class AppState extends ChangeNotifier {
   List<WishItem> get wishlist => List.unmodifiable(_wishlist);
   List<ThemeCollection> get collections => List.unmodifiable(_collections);
   List<Receipt> get receipts => List.unmodifiable(_receipts);
+  List<TripInfo> get trips => List.unmodifiable(_trips);
+
+  /// 某一段旅程的补充信息（出发/返程/备注）。
+  TripInfo? tripInfo(String name) {
+    final n = name.trim();
+    for (final t in _trips) {
+      if (t.name == n) return t;
+    }
+    return null;
+  }
+
+  /// 所有出现过的旅程名（去重，保持先出现的顺序）。
+  List<String> get tripNames {
+    final out = <String>[];
+    void add(String name) {
+      final n = name.trim();
+      if (n.isNotEmpty && !out.contains(n)) out.add(n);
+    }
+
+    for (final m in _memories) {
+      add(m.trip.trim().isEmpty ? _cityOf(m) : m.trip);
+    }
+    for (final s in _stamps) {
+      add(s.trip.trim().isEmpty ? s.city : s.trip);
+    }
+    for (final r in _receipts) {
+      add(r.trip);
+    }
+    for (final t in _trips) {
+      add(t.name);
+    }
+    return out;
+  }
+
+  /// 某趟旅程的票据合计（只统计填了金额的票据）。
+  double tripSpent(String name) {
+    final n = name.trim();
+    var sum = 0.0;
+    for (final r in _receipts) {
+      if (r.trip.trim() == n && r.amount != null) {
+        sum += r.amount!;
+      }
+    }
+    return sum;
+  }
+
+  /// 保存/更新一段旅程的补充信息（按 name 覆盖）。
+  Future<void> saveTripInfo(TripInfo info) async {
+    final name = info.name.trim();
+    if (name.isEmpty) return;
+    final next = TripInfo(
+      name: name,
+      startDate: info.startDate.trim(),
+      endDate: info.endDate.trim(),
+      note: info.note.trim(),
+      updatedAtMs: DateTime.now().millisecondsSinceEpoch,
+    );
+    final idx = _trips.indexWhere((t) => t.name == name);
+    if (idx >= 0) {
+      _trips = [
+        for (final t in _trips) t.name == name ? next : t,
+      ];
+    } else {
+      _trips = [next, ..._trips];
+    }
+    notifyListeners();
+    await _persistTrips();
+  }
 
   /// 用户昵称。
   String get name => _name;
@@ -204,6 +274,61 @@ class AppState extends ChangeNotifier {
 
   double get progress => (cityCount / Seed.goalCities).clamp(0.0, 1.0);
 
+  /// 明信片标题里的旧地名换成新地名（「杭州 · 西湖」→「苏州 · 西湖」）。
+  static String retitleMemory(String title, String oldCity, String newCity) {
+    if (oldCity == newCity || oldCity.isEmpty) return title;
+    final prefix = '$oldCity · ';
+    if (title.startsWith(prefix)) {
+      return '$newCity · ${title.substring(prefix.length)}';
+    }
+    if (title.trim() == oldCity) return newCity;
+    return title;
+  }
+
+  /// 把「2026 年 5 月」换成新的年月，其余说明保留。
+  static String rewriteMemoryMeta(String meta, int year, int month) {
+    final next = '$year 年 $month 月';
+    final replaced = meta.replaceFirst(
+      RegExp(r'\d{4}\s*年\s*\d{1,2}\s*月'),
+      next,
+    );
+    return replaced == meta && !meta.contains('年') ? next : replaced;
+  }
+
+  /// 同一城市第几次盖章。列表须保持新→旧，最新的一枚次数最大。
+  static int visitOrdinal(List<Stamp> stamps, Stamp stamp) {
+    final same = stamps.where((s) => s.city == stamp.city).toList();
+    final index = same.indexWhere((s) => s.id == stamp.id);
+    if (index < 0) return same.length + 1;
+    return same.length - index;
+  }
+
+  /// 心愿标题里的地名（「大理 · 苍山」→「大理」）。
+  static String wishCity(WishItem wish) {
+    final idx = wish.title.indexOf(' · ');
+    return idx >= 0 ? wish.title.substring(0, idx) : wish.title;
+  }
+
+  /// 下一站：优先最早有出发日、且还没盖过章的心愿。
+  WishItem? get nextStop {
+    WishItem? fallback;
+    WishItem? planned;
+    String? plannedDate;
+    for (final raw in _wishlist) {
+      final wish = raw.normalized();
+      if (visitedCities.contains(wishCity(wish))) continue;
+      fallback ??= wish;
+      final anchor =
+          wish.planStart.isNotEmpty ? wish.planStart : wish.planEnd;
+      if (anchor.isNotEmpty &&
+          (plannedDate == null || anchor.compareTo(plannedDate) < 0)) {
+        planned = wish;
+        plannedDate = anchor;
+      }
+    }
+    return planned ?? fallback;
+  }
+
   /// 那年今日：往年同月同日盖的章（新→旧）。
   List<Stamp> get onThisDay {
     final now = DateTime.now();
@@ -294,6 +419,14 @@ class AppState extends ChangeNotifier {
         _receipts = (jsonDecode(receiptsRaw) as List)
             .cast<Map<String, dynamic>>()
             .map(Receipt.fromJson)
+            .toList();
+      }
+
+      final tripsRaw = sp.getString(_kTrips);
+      if (tripsRaw != null) {
+        _trips = (jsonDecode(tripsRaw) as List)
+            .whereType<Map>()
+            .map((e) => TripInfo.fromJson(Map<String, dynamic>.from(e)))
             .toList();
       }
 
@@ -486,6 +619,12 @@ class AppState extends ChangeNotifier {
     final old = _stamps[idx];
     final city = updated.city.trim().isEmpty ? old.city : updated.city;
     final tripName = updated.trip.trim().isEmpty ? city : updated.trip.trim();
+    final year = updated.year;
+    final month = updated.month.clamp(1, 12);
+    final day = updated.day.clamp(1, 31);
+    final cityChanged = city != old.city;
+    final dateChanged =
+        year != old.year || month != old.month || day != old.day;
     final linked = _linkedMemoriesFor(old).map((m) => m.id).toSet();
     _stamps = [
       for (final s in _stamps)
@@ -493,6 +632,9 @@ class AppState extends ChangeNotifier {
             ? s.copyWith(
                 updatedAtMs: now,
                 city: city,
+                year: year,
+                month: month,
+                day: day,
                 note: updated.note,
                 trip: tripName,
               )
@@ -502,7 +644,16 @@ class AppState extends ChangeNotifier {
       _memories = [
         for (final m in _memories)
           linked.contains(m.id)
-              ? m.copyWith(updatedAtMs: now, trip: tripName)
+              ? m.copyWith(
+                  updatedAtMs: now,
+                  trip: tripName,
+                  title: cityChanged
+                      ? retitleMemory(m.title, old.city, city)
+                      : m.title,
+                  meta: dateChanged
+                      ? rewriteMemoryMeta(m.meta, year, month)
+                      : m.meta,
+                )
               : m,
       ];
     }
@@ -640,6 +791,7 @@ class AppState extends ChangeNotifier {
         wishlist: List.of(_wishlist),
         collections: List.of(_collections),
         receipts: List.of(_receipts),
+        trips: List.of(_trips),
         profileName: _name,
         profileSignature: _signature,
         avatarPath: _avatarPath,
@@ -659,6 +811,7 @@ class AppState extends ChangeNotifier {
     _wishlist = List.of(s.wishlist);
     _collections = List.of(s.collections);
     _receipts = List.of(s.receipts);
+    _trips = List.of(s.trips);
     _name = s.profileName;
     _signature = s.profileSignature;
     _avatarPath = s.avatarPath;
@@ -690,6 +843,10 @@ class AppState extends ChangeNotifier {
           jsonEncode(_collections.map((e) => e.toJson()).toList())),
       sp.setString(
           _kReceipts, jsonEncode(_receipts.map((e) => e.toJson()).toList())),
+      sp.setString(
+        _kTrips,
+        jsonEncode(_trips.map((e) => e.toJson()).toList()),
+      ),
       sp.setString(_kName, _name),
       sp.setString(_kSignature, _signature),
       sp.setInt(_kProfileUpdatedAt, _profileUpdatedAtMs),
@@ -721,6 +878,7 @@ class AppState extends ChangeNotifier {
         'wishlist': _wishlist.map((e) => e.toJson()).toList(),
         'collections': _collections.map((e) => e.toJson()).toList(),
         'receipts': _receipts.map((e) => e.toJson()).toList(),
+        'trips': _trips.map((e) => e.toJson()).toList(),
         'deleted': _deleted,
       };
 
@@ -756,6 +914,10 @@ class AppState extends ChangeNotifier {
         .whereType<Map>()
         .map((e) => Receipt.fromJson(Map<String, dynamic>.from(e)))
         .toList();
+    _trips = ((b['trips'] as List?) ?? const [])
+        .whereType<Map>()
+        .map((e) => TripInfo.fromJson(Map<String, dynamic>.from(e)))
+        .toList();
     final deletedRaw = b['deleted'];
     _deleted.clear();
     if (deletedRaw is Map) {
@@ -781,6 +943,10 @@ class AppState extends ChangeNotifier {
           jsonEncode(_collections.map((e) => e.toJson()).toList())),
       sp.setString(
           _kReceipts, jsonEncode(_receipts.map((e) => e.toJson()).toList())),
+      sp.setString(
+        _kTrips,
+        jsonEncode(_trips.map((e) => e.toJson()).toList()),
+      ),
       sp.setString(_kDeleted, jsonEncode(_deleted)),
     ]);
     if (_coverImagePath == null) {
@@ -953,7 +1119,9 @@ class AppState extends ChangeNotifier {
     _wishlist = [
       for (final w in _wishlist)
         w.id == updated.id
-            ? updated.copyWith(updatedAtMs: DateTime.now().millisecondsSinceEpoch)
+            ? updated.normalized().copyWith(
+                updatedAtMs: DateTime.now().millisecondsSinceEpoch,
+              )
             : w,
     ];
     notifyListeners();
@@ -971,6 +1139,8 @@ class AppState extends ChangeNotifier {
             date: receipt.date,
             note: receipt.note,
             imagePath: receipt.imagePath,
+            amount: receipt.amount,
+            trip: receipt.trip,
           )
         : receipt;
     _receipts = [r, ..._receipts];
@@ -1101,6 +1271,14 @@ class AppState extends ChangeNotifier {
     await sp.setString(
       _kReceipts,
       jsonEncode(_receipts.map((e) => e.toJson()).toList()),
+    );
+  }
+
+  Future<void> _persistTrips() async {
+    final sp = await SharedPreferences.getInstance();
+    await sp.setString(
+      _kTrips,
+      jsonEncode(_trips.map((e) => e.toJson()).toList()),
     );
   }
 

@@ -1,4 +1,5 @@
 import '../state/app_state.dart';
+import 'media_sync.dart';
 import 'sync_backend.dart';
 import 'sync_models.dart';
 
@@ -10,7 +11,7 @@ class SyncService {
   final SyncBackend backend;
 
   Future<SyncReport> sync() async {
-    final local = state.toSnapshot();
+    final local = await attachLocalMedia(state.toSnapshot());
     final server = await backend.pull() ?? SyncSnapshot.empty();
 
     final merged = SyncSnapshot.merge(local, server);
@@ -21,6 +22,7 @@ class SyncService {
     final localWishIds = local.wishlist.map((e) => e.id).toSet();
     final localColIds = local.collections.map((e) => e.id).toSet();
     final localReceiptIds = local.receipts.map((e) => e.id).toSet();
+    final localTripNames = local.trips.map((e) => e.name).toSet();
     final pulledStamps =
         merged.stamps.where((e) => !localStampIds.contains(e.id)).length;
     final pulledMemories =
@@ -31,6 +33,9 @@ class SyncService {
         merged.collections.where((e) => !localColIds.contains(e.id)).length;
     final pulledReceipts =
         merged.receipts.where((e) => !localReceiptIds.contains(e.id)).length;
+    final pulledTrips = merged.trips
+        .where((e) => !localTripNames.contains(e.name))
+        .length;
     final profilePulled =
         merged.profileUpdatedAtMs > local.profileUpdatedAtMs ||
             (merged.profileUpdatedAtMs == local.profileUpdatedAtMs &&
@@ -53,7 +58,8 @@ class SyncService {
         .length;
 
     await backend.push(merged);
-    await state.applySnapshot(merged);
+    final ready = await materializeMedia(merged);
+    await state.applySnapshot(ready);
     await state.markSynced(DateTime.now().millisecondsSinceEpoch);
 
     return SyncReport(
@@ -65,6 +71,7 @@ class SyncService {
       pulledWishlist: pulledWishlist,
       pulledCollections: pulledCollections,
       pulledReceipts: pulledReceipts,
+      pulledTrips: pulledTrips,
       profilePulled: profilePulled,
     );
   }
