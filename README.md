@@ -15,7 +15,7 @@
 - 🎯 **想去页** — 主题图鉴 + 心愿单（可增删），心愿单一键「去打卡」自动预填地点
 - 📍 **打卡** — GPS 定位 + 逆地理编码自动填地名 + 地点搜索 + 打卡草稿箱
 - 👤 **我的** — 个人资料（名字 / 头像 / 个签）、整本备份（含照片视频导出 / 导入）、导出护照图片
-- ☁️ **云同步** — 客户端快照 LWW 合并，同步到自建 HTTP 后端；封面图片、集章册图标等媒体也会随快照同步和备份
+- ☁️ **云同步** — 客户端快照 LWW 合并，同步到自建 HTTP 后端；封面图片、集章册图标等媒体也会随快照同步和备份（面向客户的本地版默认不显示同步入口，数据只保存在本机）
 
 ## 🎨 品牌与视觉
 
@@ -81,6 +81,23 @@ flutter run
 
 > ⚠️ 运行前需配置腾讯位置服务 Key：复制 `app/lib/utils/secrets.example.dart` 为 `secrets.dart`，填入你自己的 Key。真实 `secrets.dart` 已被 `.gitignore` 忽略，**不会提交到仓库**。
 
+### 打包客户本地版（Android）
+
+```bash
+cd app
+flutter build apk --release
+```
+
+产物在 `app/build/app/outputs/flutter-apk/app-release.apk`。默认构建为**本地版**：「我的」页只展示“本地版 · 数据仅保存在本机”的说明，不显示服务器地址/同步口令等云同步入口，客户安装后无需任何服务器即可使用。
+
+正式发布前需要在本地配置 `app/android/key.properties` 与自己的 release keystore（两者都已被 `.gitignore` 忽略）；**keystore、口令和 `key.properties` 绝不要提交到仓库**。`key.properties` 包含 `storePassword`、`keyPassword`、`keyAlias`、`storeFile` 四项。
+
+如需重新显示云同步入口（开发/自用），构建时加参数：
+
+```bash
+flutter build apk --release --dart-define=ZUJI_CLOUD_SYNC=true
+```
+
 ### 服务端
 
 ```bash
@@ -94,9 +111,11 @@ pm2 save
 > 建议设置同步口令：`SYNC_TOKEN=你的口令 pm2 restart zuji-sync --update-env`，
 > 之后 App 内「我的 → 同步口令」填同一个口令。
 
-### 开启云同步
+### 开启云同步（开发 / 自用）
 
-App 内「我的 → 云同步 → 服务器地址」填入 `http://你的服务器IP:9095`，如服务端设置了 `SYNC_TOKEN`，再到「同步口令」填入同一串口令，点「立即同步」即可。
+需使用 `--dart-define=ZUJI_CLOUD_SYNC=true` 构建以显示云同步入口。之后在 App 内「我的 → 云同步 → 服务器地址」填入 `http://你的服务器IP:9095`，如服务端设置了 `SYNC_TOKEN`，再到「同步口令」填入同一串口令，点「立即同步」即可。
+
+> 当前服务端为单用户快照仓库（所有设备共用一份 `data/snapshot.json` 与一个口令），**不适合多个客户共用同一服务器地址**；客户本地版默认隐藏云同步入口。
 
 ## 📷 界面预览
 

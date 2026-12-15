@@ -3,6 +3,7 @@ import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:image_picker/image_picker.dart';
 
+import '../config/app_config.dart';
 import '../state/app_state.dart';
 import '../sync/sync_models.dart';
 import '../theme/colors.dart';
@@ -106,15 +107,29 @@ class _ProfileScreenState extends State<ProfileScreen> {
             ),
           ]),
           const SizedBox(height: 20),
-          _sectionTitle(context, '云同步'),
-          const SizedBox(height: 8),
-          _card(context, [
-            _syncRow(context),
-            _divider(p),
-            _serverUrlRow(context),
-            _divider(p),
-            _serverTokenRow(context),
-          ]),
+          if (kCloudSyncEnabled) ...[
+            _sectionTitle(context, '云同步'),
+            const SizedBox(height: 8),
+            _card(context, [
+              _syncRow(context),
+              _divider(p),
+              _serverUrlRow(context),
+              _divider(p),
+              _serverTokenRow(context),
+            ]),
+          ] else ...[
+            _sectionTitle(context, '数据存储'),
+            const SizedBox(height: 8),
+            _card(context, [
+              _row(
+                context,
+                icon: Icons.smartphone_outlined,
+                label: '本地版 · 数据仅保存在本机',
+                onTap: () =>
+                    showAppToast(context, '当前为本地版，无需服务器；换机请用下方“整本备份”迁移'),
+              ),
+            ]),
+          ],
           const SizedBox(height: 20),
           _sectionTitle(context, '整本备份'),
           const SizedBox(height: 8),
@@ -148,7 +163,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
               context,
               icon: Icons.info_outline,
               label: '关于足迹',
-              onTap: () => showAppToast(context, '足迹 · 云游集章册 v0.1.0'),
+              onTap: () => showAppToast(context, '足迹 · 云游集章册 v1.0.0'),
             ),
           ]),
         ],
