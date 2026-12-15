@@ -55,7 +55,11 @@ class CoverWidget extends StatelessWidget {
             children: [
               if (coverImagePath != null)
                 Positioned.fill(
-                  child: Image.file(File(coverImagePath!), fit: BoxFit.cover),
+                  child: Image.file(
+                    File(coverImagePath!),
+                    cacheWidth: 900,
+                    fit: BoxFit.cover,
+                  ),
                 )
               else
                 Positioned.fill(

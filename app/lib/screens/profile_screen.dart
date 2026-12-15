@@ -208,7 +208,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
       return CircleAvatar(
         radius: 32,
         backgroundColor: p.fill,
-        backgroundImage: FileImage(File(path)),
+        backgroundImage: ResizeImage(FileImage(File(path)), width: 192),
       );
     }
     return CircleAvatar(

@@ -35,6 +35,9 @@ class StampAlbum extends StatefulWidget {
 class _StampAlbumState extends State<StampAlbum> {
   static const _perPage = 9;
   late final PageController _controller;
+  final TextEditingController _searchCtrl = TextEditingController();
+  String _query = '';
+  int? _year;
 
   @override
   void initState() {
@@ -45,14 +48,36 @@ class _StampAlbumState extends State<StampAlbum> {
   @override
   void dispose() {
     _controller.dispose();
+    _searchCtrl.dispose();
     super.dispose();
+  }
+
+  bool get _filtering => _query.trim().isNotEmpty || _year != null;
+
+  List<Stamp> get _filteredStamps {
+    final q = _query.trim().toLowerCase();
+    return widget.stamps.where((s) {
+      if (_year != null && s.year != _year) return false;
+      if (q.isEmpty) return true;
+      return s.city.toLowerCase().contains(q) ||
+          s.note.toLowerCase().contains(q) ||
+          s.mark.name.contains(q);
+    }).toList();
+  }
+
+  void _applyFilter(VoidCallback change) {
+    setState(change);
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (_controller.hasClients) _controller.jumpToPage(0);
+    });
   }
 
   /// 印章 + 沿海线徽章合成一个插槽列表，按 9 个一页切分。
   List<List<_Seal>> get _pages {
+    final filtered = _filteredStamps;
     final seals = <_Seal>[
-      for (final s in widget.stamps) _Seal.stamp(s),
-      const _Seal.coastal(),
+      for (final s in filtered) _Seal.stamp(s),
+      if (!_filtering) const _Seal.coastal(),
     ];
     final pages = <List<_Seal>>[];
     for (var i = 0; i < seals.length; i += _perPage) {
@@ -68,13 +93,122 @@ class _StampAlbumState extends State<StampAlbum> {
     final pages = _pages;
     return Padding(
       padding: const EdgeInsets.fromLTRB(20, 4, 20, 8),
-      child: LayoutBuilder(
-        builder: (context, c) {
-          final cellW = (c.maxWidth - 40) / 3;
-          final cellH = cellW / 0.68 + 32;
-          final pageH = cellH * 3;
-          return _book(context, p, pageH: pageH, pages: pages);
-        },
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          _filterBar(context, p),
+          if (_filtering && _filteredStamps.isEmpty)
+            const Padding(
+              padding: EdgeInsets.symmetric(vertical: 28),
+              child: EmptyState(
+                kind: EmptyKind.stamp,
+                title: '没有找到相关印章',
+                body: '换个城市名 / 年份，或清空筛选试试。',
+                compact: true,
+              ),
+            )
+          else
+            LayoutBuilder(
+              builder: (context, c) {
+                final cellW = (c.maxWidth - 40) / 3;
+                final cellH = cellW / 0.68 + 32;
+                final pageH = cellH * 3;
+                return _book(context, p, pageH: pageH, pages: pages);
+              },
+            ),
+        ],
+      ),
+    );
+  }
+
+  Widget _filterBar(BuildContext context, AppPalette p) {
+    final years = widget.stamps.map((s) => s.year).toSet().toList()
+      ..sort((a, b) => b.compareTo(a));
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 10),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          TextField(
+            controller: _searchCtrl,
+            onChanged: (v) => _applyFilter(() => _query = v),
+            textInputAction: TextInputAction.search,
+            decoration: InputDecoration(
+              hintText: '搜索城市 / 备注…',
+              prefixIcon: const Icon(Icons.search, size: 20),
+              suffixIcon: _query.isEmpty
+                  ? null
+                  : IconButton(
+                      tooltip: '清空搜索',
+                      icon: const Icon(Icons.close, size: 18),
+                      onPressed: () {
+                        _searchCtrl.clear();
+                        _applyFilter(() => _query = '');
+                      },
+                    ),
+              isDense: true,
+              filled: true,
+              fillColor: p.paper2,
+              contentPadding:
+                  const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+              border: OutlineInputBorder(
+                borderRadius: BorderRadius.circular(14),
+                borderSide: BorderSide(color: p.hairline),
+              ),
+              enabledBorder: OutlineInputBorder(
+                borderRadius: BorderRadius.circular(14),
+                borderSide: BorderSide(color: p.hairline),
+              ),
+              focusedBorder: OutlineInputBorder(
+                borderRadius: BorderRadius.circular(14),
+                borderSide: BorderSide(color: p.ink2),
+              ),
+            ),
+          ),
+          if (years.length > 1) ...[
+            const SizedBox(height: 8),
+            SingleChildScrollView(
+              scrollDirection: Axis.horizontal,
+              child: Row(
+                children: [
+                  _yearChip(p, null, '全部'),
+                  for (final y in years) _yearChip(p, y, '$y'),
+                ],
+              ),
+            ),
+          ],
+        ],
+      ),
+    );
+  }
+
+  Widget _yearChip(AppPalette p, int? value, String label) {
+    final selected = _year == value;
+    return Padding(
+      padding: const EdgeInsets.only(right: 8),
+      child: Semantics(
+        button: true,
+        selected: selected,
+        label: '${value == null ? '全部年份' : '$value 年'}筛选',
+        child: GestureDetector(
+          onTap: () => _applyFilter(() => _year = value),
+          child: Container(
+            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+            decoration: BoxDecoration(
+              color: selected ? p.ink : p.paper2,
+              borderRadius: BorderRadius.circular(16),
+              border: Border.all(color: selected ? p.ink : p.hairline),
+            ),
+            child: Text(
+              label,
+              style: TextStyle(
+                color: selected ? p.paper2 : p.ink2,
+                fontSize: 12,
+                fontWeight: FontWeight.w600,
+              ),
+            ),
+          ),
+        ),
       ),
     );
   }
@@ -145,7 +279,9 @@ class _StampAlbumState extends State<StampAlbum> {
                         ),
                       ),
                       Text(
-                        '${widget.stamps.length} 枚',
+                        _filtering
+                            ? '${_filteredStamps.length} / ${widget.stamps.length} 枚'
+                            : '${widget.stamps.length} 枚',
                         style: TextStyle(color: p.ink2, fontSize: 13),
                       ),
                     ],

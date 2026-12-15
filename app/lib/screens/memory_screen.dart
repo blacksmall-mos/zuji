@@ -16,7 +16,7 @@ import '../widgets/photo_gallery.dart';
 import '../widgets/postcard_art.dart';
 
 /// 回忆页：明信片墙。
-class MemoryScreen extends StatelessWidget {
+class MemoryScreen extends StatefulWidget {
   const MemoryScreen({
     super.key,
     required this.state,
@@ -33,11 +33,41 @@ class MemoryScreen extends StatelessWidget {
   final bool onlyWithMedia;
 
   @override
+  State<MemoryScreen> createState() => _MemoryScreenState();
+}
+
+class _MemoryScreenState extends State<MemoryScreen> {
+  final TextEditingController _searchCtrl = TextEditingController();
+  String _query = '';
+
+  AppState get state => widget.state;
+  bool get pushed => widget.pushed;
+  bool get onlyWithMedia => widget.onlyWithMedia;
+
+  @override
+  void dispose() {
+    _searchCtrl.dispose();
+    super.dispose();
+  }
+
+  List<Memory> _applyQuery(List<Memory> source) {
+    final q = _query.trim().toLowerCase();
+    if (q.isEmpty) return source;
+    return source.where((m) {
+      final hay =
+          '${m.title} ${m.tag} ${m.meta} ${m.note} ${m.trip}'.toLowerCase();
+      return hay.contains(q);
+    }).toList();
+  }
+
+  @override
   Widget build(BuildContext context) {
     final p = AppPalette.of(context);
-    final items = onlyWithMedia
+    final base = onlyWithMedia
         ? state.memories.where((m) => m.media.isNotEmpty).toList()
         : state.memories;
+    final items = _applyQuery(base);
+    final searching = _query.trim().isNotEmpty;
     return SafeArea(
       child: CustomScrollView(
         slivers: [
@@ -79,14 +109,61 @@ class MemoryScreen extends StatelessWidget {
               ),
             ),
           ),
+          SliverToBoxAdapter(
+            child: Padding(
+              padding: const EdgeInsets.fromLTRB(20, 0, 20, 12),
+              child: TextField(
+                controller: _searchCtrl,
+                onChanged: (v) => setState(() => _query = v),
+                textInputAction: TextInputAction.search,
+                decoration: InputDecoration(
+                  hintText: '搜索城市、标签、备注…',
+                  prefixIcon: const Icon(Icons.search, size: 20),
+                  suffixIcon: _query.isEmpty
+                      ? null
+                      : IconButton(
+                          tooltip: '清空搜索',
+                          icon: const Icon(Icons.close, size: 18),
+                          onPressed: () {
+                            _searchCtrl.clear();
+                            setState(() => _query = '');
+                          },
+                        ),
+                  isDense: true,
+                  filled: true,
+                  fillColor: p.paper2,
+                  contentPadding: const EdgeInsets.symmetric(
+                    horizontal: 12,
+                    vertical: 10,
+                  ),
+                  border: OutlineInputBorder(
+                    borderRadius: BorderRadius.circular(14),
+                    borderSide: BorderSide(color: p.hairline),
+                  ),
+                  enabledBorder: OutlineInputBorder(
+                    borderRadius: BorderRadius.circular(14),
+                    borderSide: BorderSide(color: p.hairline),
+                  ),
+                  focusedBorder: OutlineInputBorder(
+                    borderRadius: BorderRadius.circular(14),
+                    borderSide: BorderSide(color: p.ink2),
+                  ),
+                ),
+              ),
+            ),
+          ),
           if (!onlyWithMedia && state.onThisDay.isNotEmpty)
             SliverToBoxAdapter(child: _onThisDayCard(context, p)),
           if (items.isEmpty)
-            const SliverToBoxAdapter(
+            SliverToBoxAdapter(
               child: EmptyState(
                 kind: EmptyKind.postcard,
-                title: '还没有明信片',
-                body: '点下方加号盖一枚章，这段路程会留在这里。',
+                title: searching ? '没有找到相关明信片' : '还没有明信片',
+                body: searching
+                    ? '换个关键词试试。'
+                    : onlyWithMedia
+                        ? '去打卡时给明信片加张照片，就会出现在这里。'
+                        : '点下方加号盖一枚章，这段路程会留在这里。',
               ),
             )
           else
@@ -364,6 +441,7 @@ class MemoryScreen extends StatelessWidget {
             children: [
               Image.file(
                 File(thumb),
+                cacheWidth: 900,
                 fit: BoxFit.cover,
                 errorBuilder: (context, error, stackTrace) =>
                     _videoFallback(p, m, height),
@@ -395,6 +473,7 @@ class MemoryScreen extends StatelessWidget {
         children: [
           Image.file(
             File(cover.path),
+            cacheWidth: 900,
             fit: BoxFit.cover,
             errorBuilder: (context, error, stackTrace) =>
                 PostcardArt(memory: m, colors: grad, height: height),
@@ -507,6 +586,7 @@ class MemoryScreen extends StatelessWidget {
         child: item.isImage
             ? Image.file(
                 File(item.path),
+                cacheWidth: (size * 2).round(),
                 fit: BoxFit.cover,
                 errorBuilder: (context, error, stackTrace) => ColoredBox(
                   color: p.fill,
@@ -519,6 +599,7 @@ class MemoryScreen extends StatelessWidget {
                     children: [
                       Image.file(
                         File(item.thumbPath!),
+                        cacheWidth: (size * 2).round(),
                         fit: BoxFit.cover,
                         errorBuilder: (context, error, stackTrace) =>
                             _videoThumbFallback(p, size),

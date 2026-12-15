@@ -81,8 +81,19 @@ class PassportScreen extends StatelessWidget {
           Row(
             crossAxisAlignment: CrossAxisAlignment.center,
             children: [
-              Text('足迹', style: AppFonts.title(p.ink, size: 36, spacing: 4)),
-              const Spacer(),
+              Expanded(
+                child: Align(
+                  alignment: Alignment.centerLeft,
+                  child: FittedBox(
+                    fit: BoxFit.scaleDown,
+                    alignment: Alignment.centerLeft,
+                    child: Text(
+                      '足迹',
+                      style: AppFonts.title(p.ink, size: 36, spacing: 4),
+                    ),
+                  ),
+                ),
+              ),
               Semantics(
                 button: true,
                 label: '更换封面',

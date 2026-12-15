@@ -1,6 +1,8 @@
 import 'dart:convert';
+import 'dart:io';
 
 import 'package:flutter/foundation.dart';
+import 'package:path_provider/path_provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../data/seed.dart';
@@ -289,6 +291,7 @@ class AppState extends ChangeNotifier {
       sp.remove(_kCoverImage),
       sp.setInt(_kCoverUpdatedAt, _coverUpdatedAtMs),
     ]);
+    await cleanupOrphanMedia();
   }
 
   Future<void> setCoverImage(String? path) async {
@@ -304,6 +307,7 @@ class AppState extends ChangeNotifier {
         sp.setString(_kCoverImage, path),
       sp.setInt(_kCoverUpdatedAt, _coverUpdatedAtMs),
     ]);
+    await cleanupOrphanMedia();
   }
 
   /// 打卡：新增一枚印章 + 一张明信片，插到最前，并持久化。
@@ -402,6 +406,7 @@ class AppState extends ChangeNotifier {
     ];
     notifyListeners();
     await _persistStamps();
+    await cleanupOrphanMedia();
   }
 
   /// 删除一枚印章（整条删掉：连同同一次打卡的明信片）。
@@ -436,6 +441,7 @@ class AppState extends ChangeNotifier {
       ),
       sp.setString(_kDeleted, jsonEncode(_deleted)),
     ]);
+    await cleanupOrphanMedia();
   }
 
   /// 更新一张明信片（按 id 覆盖，改标题/备注/媒体/这一趟）。
@@ -461,6 +467,7 @@ class AppState extends ChangeNotifier {
     ];
     notifyListeners();
     await _persistMemories();
+    await cleanupOrphanMedia();
   }
 
   /// 删除一张明信片（整条删掉：连同同一次打卡的印章）。
@@ -495,6 +502,7 @@ class AppState extends ChangeNotifier {
       ),
       sp.setString(_kDeleted, jsonEncode(_deleted)),
     ]);
+    await cleanupOrphanMedia();
   }
 
   Future<void> _persistStamps() async {
@@ -641,6 +649,66 @@ class AppState extends ChangeNotifier {
     } else {
       await sp.setString(_kAvatar, _avatarPath!);
     }
+    await cleanupOrphanMedia();
+  }
+
+  /// 清理不再被任何数据引用的媒体文件（删除明信片、换封面/头像、改自定义章图后调用）。
+  Future<void> cleanupOrphanMedia() async {
+    try {
+      final dir = await getApplicationDocumentsDirectory();
+      if (!dir.existsSync()) return;
+      final refs = await _referencedMediaPaths();
+      for (final f in dir.listSync(recursive: false).whereType<File>()) {
+        if (!f.uri.pathSegments.last.startsWith('media_')) continue;
+        if (!refs.contains(f.path)) {
+          try {
+            await f.delete();
+          } catch (_) {}
+        }
+      }
+      final restored = Directory('${dir.path}${Platform.pathSeparator}restored');
+      if (restored.existsSync()) {
+        for (final f in restored.listSync(recursive: false).whereType<File>()) {
+          if (!refs.contains(f.path)) {
+            try {
+              await f.delete();
+            } catch (_) {}
+          }
+        }
+      }
+    } catch (_) {
+      // 清理失败不影响主流程。
+    }
+  }
+
+  Future<Set<String>> _referencedMediaPaths() async {
+    final refs = <String>{};
+    void add(String? p) {
+      if (p != null && p.isNotEmpty) refs.add(p);
+    }
+
+    for (final m in _memories) {
+      for (final item in m.media) {
+        add(item.path);
+        add(item.thumbPath);
+      }
+    }
+    for (final s in _stamps) {
+      add(s.customMarkPath);
+    }
+    add(_coverImagePath);
+    add(_avatarPath);
+    try {
+      final sp = await SharedPreferences.getInstance();
+      for (final d in _loadDraftsRaw(sp)) {
+        for (final item in d.media) {
+          add(item.path);
+          add(item.thumbPath);
+        }
+        add(d.customMarkPath);
+      }
+    } catch (_) {}
+    return refs;
   }
 
   /// 保存/更新一条草稿（按 id 做 upsert；无 id 时生成新 id，插入最前）。
@@ -674,6 +742,7 @@ class AppState extends ChangeNotifier {
       _kDrafts,
       jsonEncode(list.map((e) => e.toJson()).toList()),
     );
+    await cleanupOrphanMedia();
     return id;
   }
 
@@ -691,6 +760,7 @@ class AppState extends ChangeNotifier {
       _kDrafts,
       jsonEncode(list.map((e) => e.toJson()).toList()),
     );
+    await cleanupOrphanMedia();
   }
 
   List<CheckinDraft> _loadDraftsRaw(SharedPreferences sp) {
@@ -778,6 +848,7 @@ class AppState extends ChangeNotifier {
     } else {
       await sp.setString(_kAvatar, path);
     }
+    await cleanupOrphanMedia();
   }
 
   /// 更新云同步服务器地址（空则清除）。

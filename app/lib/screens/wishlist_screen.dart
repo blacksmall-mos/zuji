@@ -113,8 +113,16 @@ class WishlistScreen extends StatelessWidget {
         padding: const EdgeInsets.fromLTRB(20, 12, 20, 8),
         child: Row(
           children: [
-            Text(title, style: Theme.of(context).textTheme.titleLarge),
-            const Spacer(),
+            Expanded(
+              child: FittedBox(
+                fit: BoxFit.scaleDown,
+                alignment: Alignment.centerLeft,
+                child: Text(
+                  title,
+                  style: Theme.of(context).textTheme.titleLarge,
+                ),
+              ),
+            ),
             TextButton.icon(
               onPressed: onAdd,
               icon: const Icon(Icons.add, size: 18),
@@ -155,8 +163,14 @@ class WishlistScreen extends StatelessWidget {
         children: [
           Row(
             children: [
-              Text(t.title, style: Theme.of(context).textTheme.titleLarge),
-              const Spacer(),
+              Expanded(
+                child: Text(
+                  t.title,
+                  style: Theme.of(context).textTheme.titleLarge,
+                  maxLines: 2,
+                  overflow: TextOverflow.ellipsis,
+                ),
+              ),
               Icon(Icons.chevron_right, color: p.ink.withValues(alpha: .4)),
             ],
           ),

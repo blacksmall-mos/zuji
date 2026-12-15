@@ -187,7 +187,7 @@ class _CoverFace extends StatelessWidget {
         fit: StackFit.expand,
         children: [
           if (image != null)
-            Image.file(File(image), fit: BoxFit.cover)
+            Image.file(File(image), cacheWidth: 900, fit: BoxFit.cover)
           else
             DecoratedBox(
               decoration: BoxDecoration(
@@ -389,7 +389,7 @@ class _Interior extends StatelessWidget {
       return CircleAvatar(
         radius: 16,
         backgroundColor: p.fill,
-        backgroundImage: FileImage(File(path)),
+        backgroundImage: ResizeImage(FileImage(File(path)), width: 96),
       );
     }
     return CircleAvatar(

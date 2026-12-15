@@ -284,6 +284,7 @@ class _MemoryEditorState extends State<_MemoryEditor> {
               child: item.isImage
                   ? Image.file(
                       File(item.path),
+                      cacheWidth: 144,
                       fit: BoxFit.cover,
                       errorBuilder: (_, _, _) => ColoredBox(
                         color: p.fill,
@@ -293,6 +294,7 @@ class _MemoryEditorState extends State<_MemoryEditor> {
                   : item.thumbPath != null
                       ? Image.file(
                           File(item.thumbPath!),
+                          cacheWidth: 144,
                           fit: BoxFit.cover,
                           errorBuilder: (_, _, _) => ColoredBox(
                             color: const Color(0xFF1A2430),

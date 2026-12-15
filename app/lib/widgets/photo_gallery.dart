@@ -111,7 +111,7 @@ class _PhotoGalleryPageState extends State<PhotoGalleryPage> {
             maxScale: 4,
             child: Center(
               child: file.existsSync()
-                  ? Image.file(file, fit: BoxFit.contain)
+                  ? Image.file(file, cacheWidth: 1600, fit: BoxFit.contain)
                   : const _MissingMedia(label: '照片找不到了'),
             ),
           );

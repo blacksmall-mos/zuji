@@ -726,6 +726,7 @@ class _CheckinSheetState extends State<CheckinSheet> {
           if (item.isImage)
             Image.file(
               File(item.path),
+              cacheWidth: 240,
               fit: BoxFit.cover,
               errorBuilder: (context, error, stackTrace) => ColoredBox(
                 color: Colors.black12,
@@ -855,7 +856,11 @@ class _CheckinSheetState extends State<CheckinSheet> {
               ),
             ),
             child: m == StampMark.custom && _customMarkPath != null
-                ? Image.file(File(_customMarkPath!), fit: BoxFit.cover)
+                ? Image.file(
+                    File(_customMarkPath!),
+                    cacheWidth: 160,
+                    fit: BoxFit.cover,
+                  )
                 : Icon(_markIcons[m]!, color: color, size: 26),
           ),
           const SizedBox(height: 6),

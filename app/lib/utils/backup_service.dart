@@ -1,8 +1,7 @@
 import 'dart:convert';
 import 'dart:io';
-import 'dart:typed_data';
 
-import 'package:archive/archive.dart';
+import 'package:archive/archive_io.dart';
 import 'package:file_picker/file_picker.dart';
 import 'package:path_provider/path_provider.dart';
 
@@ -18,7 +17,6 @@ class BackupService {
   Future<String?> exportBackup() async {
     final bundle = state.exportBundle();
     final mediaMap = <String, String>{}; // 原绝对路径 → 包内名
-    final archive = Archive();
 
     // 收集所有媒体文件（明信片 media + 封面图 + 头像）。
     final paths = <String>{};
@@ -39,13 +37,20 @@ class BackupService {
       collect((s as Map)['customMarkPath'] as String?);
     }
 
+    final tmpDir = await getTemporaryDirectory();
+    final tmpZip =
+        '${tmpDir.path}/zuji-export-${DateTime.now().microsecondsSinceEpoch}.zuji';
+    final encoder = ZipFileEncoder();
+    encoder.create(tmpZip, level: ZipFileEncoder.store);
+    var closed = false;
     var i = 0;
+    try {
     for (final p in paths) {
       final f = File(p);
       if (!f.existsSync()) continue;
       final name = 'media/$i${_ext(p)}';
       mediaMap[p] = name;
-      archive.addFile(ArchiveFile(name, f.lengthSync(), f.readAsBytesSync()));
+      await encoder.addFile(f, name);
       i++;
     }
 
@@ -57,15 +62,33 @@ class BackupService {
       'exportedAt': DateTime.now().millisecondsSinceEpoch,
       'data': data,
     }));
-    archive.addFile(ArchiveFile('manifest.json', manifest.length, manifest));
+    encoder.addArchiveFile(
+      ArchiveFile('manifest.json', manifest.length, manifest),
+    );
+    await encoder.close();
+    closed = true;
 
-    final bytes = Uint8List.fromList(ZipEncoder().encode(archive));
+    // 交给系统文件选择器保存（需要字节；临时 zip 落盘避免整包常驻内存编码）。
+    final bytes = await File(tmpZip).readAsBytes();
     final uri = await FilePicker.saveFile(
       fileName: 'zuji-backup-${_ts()}.zuji',
       bytes: bytes,
       mimeType: 'application/zip',
     );
     return uri?.toString();
+    } catch (_) {
+      if (!closed) {
+        try {
+          await encoder.close();
+        } catch (_) {}
+      }
+      rethrow;
+    } finally {
+      try {
+        final f = File(tmpZip);
+        if (f.existsSync()) await f.delete();
+      } catch (_) {}
+    }
   }
 
   /// 导入备份 → 成功 true（用户取消返回 false）。
@@ -75,9 +98,16 @@ class BackupService {
       allowedExtensions: const ['zuji'],
     );
     if (files.isEmpty) return false;
-    final bytes = await files.first.readAsBytes();
+    final picked = files.first;
+    final path = picked.path;
+    final input =
+        (path != null && path.isNotEmpty) ? InputFileStream(path) : null;
+    final Archive archive;
+    try {
+      archive = input != null
+          ? ZipDecoder().decodeStream(input)
+          : ZipDecoder().decodeBytes(await picked.readAsBytes());
 
-    final archive = ZipDecoder().decodeBytes(bytes);
     final manifestFile = archive.findFile('manifest.json');
     if (manifestFile == null) return false;
     final manifest =
@@ -92,7 +122,8 @@ class BackupService {
     for (final f in archive.files) {
       if (f.isFile && f.name.startsWith('media/')) {
         final out = File('${mediaDir.path}/${f.name.split('/').last}');
-        await out.writeAsBytes(f.content as List<int>);
+        final content = f.content;
+        await out.writeAsBytes(content);
         restoredMap[f.name] = out.path;
       }
     }
@@ -100,6 +131,9 @@ class BackupService {
 
     await state.importBundle(data2);
     return true;
+    } finally {
+      await input?.close();
+    }
   }
 
   String _ext(String p) {

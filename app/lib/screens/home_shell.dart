@@ -3,6 +3,7 @@ import 'dart:ui';
 import 'package:flutter/material.dart';
 import 'package:image_picker/image_picker.dart';
 
+import '../widgets/brand_splash.dart';
 import '../state/app_state.dart';
 import '../sync/http_sync_backend.dart';
 import '../sync/sync_models.dart';
@@ -34,8 +35,9 @@ class _HomeShellState extends State<HomeShell> {
   @override
   void initState() {
     super.initState();
-    _appState.restore().then((_) {
-      if (mounted) setState(() => _ready = true);
+    _appState.restore().then((_) async {
+      if (!mounted) return;
+      setState(() => _ready = true);
     });
   }
 
@@ -103,9 +105,7 @@ class _HomeShellState extends State<HomeShell> {
   @override
   Widget build(BuildContext context) {
     if (!_ready) {
-      return const Scaffold(
-        body: Center(child: CircularProgressIndicator()),
-      );
+      return const BrandSplash();
     }
     return ListenableBuilder(
       listenable: _appState,
@@ -181,9 +181,11 @@ class _GlassTabBar extends StatelessWidget {
                 ),
               ],
             ),
-            child: SafeArea(
-              top: false,
-              child: Row(
+            child: MediaQuery.withClampedTextScaling(
+              maxScaleFactor: 1.3,
+              child: SafeArea(
+                top: false,
+                child: Row(
                 mainAxisAlignment: MainAxisAlignment.spaceAround,
                 children: [
                   _tab(context, 0, Icons.book_outlined, Icons.book, '护照'),
@@ -192,6 +194,7 @@ class _GlassTabBar extends StatelessWidget {
                   _tab(context, 3, Icons.explore_outlined, Icons.explore, '想去'),
                   _tab(context, 4, Icons.person_outline, Icons.person, '我的'),
                 ],
+                ),
               ),
             ),
           ),
