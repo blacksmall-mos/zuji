@@ -17,13 +17,27 @@ import '../widgets/postcard_art.dart';
 
 /// 回忆页：明信片墙。
 class MemoryScreen extends StatelessWidget {
-  const MemoryScreen({super.key, required this.state});
+  const MemoryScreen({
+    super.key,
+    required this.state,
+    this.pushed = false,
+    this.onlyWithMedia = false,
+  });
 
   final AppState state;
+
+  /// 作为独立路由打开（显示返回键、隐藏底部占位）。
+  final bool pushed;
+
+  /// 只显示带照片/视频的明信片（「我的明信片」入口）。
+  final bool onlyWithMedia;
 
   @override
   Widget build(BuildContext context) {
     final p = AppPalette.of(context);
+    final items = onlyWithMedia
+        ? state.memories.where((m) => m.media.isNotEmpty).toList()
+        : state.memories;
     return SafeArea(
       child: CustomScrollView(
         slivers: [
@@ -33,16 +47,41 @@ class MemoryScreen extends StatelessWidget {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Text('回忆', style: Theme.of(context).textTheme.displayLarge),
+                  if (pushed)
+                    Padding(
+                      padding: const EdgeInsets.only(bottom: 2),
+                      child: Align(
+                        alignment: Alignment.centerLeft,
+                        child: IconButton(
+                          onPressed: () => Navigator.of(context).maybePop(),
+                          icon: const Icon(Icons.arrow_back),
+                          tooltip: '返回',
+                          padding: EdgeInsets.zero,
+                          constraints: const BoxConstraints(
+                            minWidth: 44,
+                            minHeight: 44,
+                          ),
+                        ),
+                      ),
+                    ),
+                  Text(
+                    onlyWithMedia ? '我的明信片' : '回忆',
+                    style: Theme.of(context).textTheme.displayLarge,
+                  ),
                   const SizedBox(height: 4),
-                  Text('把每一段旅程，做成一张明信片。', style: TextStyle(color: p.ink2)),
+                  Text(
+                    onlyWithMedia
+                        ? '带照片与视频的明信片都收在这里。'
+                        : '把每一段旅程，做成一张明信片。',
+                    style: TextStyle(color: p.ink2),
+                  ),
                 ],
               ),
             ),
           ),
-          if (state.onThisDay.isNotEmpty)
+          if (!onlyWithMedia && state.onThisDay.isNotEmpty)
             SliverToBoxAdapter(child: _onThisDayCard(context, p)),
-          if (state.memories.isEmpty)
+          if (items.isEmpty)
             const SliverToBoxAdapter(
               child: EmptyState(
                 kind: EmptyKind.postcard,
@@ -51,7 +90,7 @@ class MemoryScreen extends StatelessWidget {
               ),
             )
           else
-            ..._tripSlivers(context, p),
+            ..._tripSlivers(context, p, items),
         ],
       ),
     );
@@ -98,8 +137,22 @@ class MemoryScreen extends StatelessWidget {
     );
   }
 
-  List<Widget> _tripSlivers(BuildContext context, AppPalette p) {
-    final groups = state.tripGroups;
+  List<Widget> _tripSlivers(
+    BuildContext context,
+    AppPalette p,
+    List<Memory> items,
+  ) {
+    final order = <String>[];
+    final map = <String, List<Memory>>{};
+    for (final m in items) {
+      final key = m.trip.trim().isEmpty ? _cityOf(m) : m.trip.trim();
+      if (!map.containsKey(key)) {
+        order.add(key);
+        map[key] = [];
+      }
+      map[key]!.add(m);
+    }
+    final groups = [for (final k in order) MapEntry(k, map[k]!)];
     return [
       for (final g in groups) ...[
         SliverToBoxAdapter(
@@ -118,8 +171,13 @@ class MemoryScreen extends StatelessWidget {
           ),
         ),
       ],
-      const SliverToBoxAdapter(child: SizedBox(height: 112)),
+      SliverToBoxAdapter(child: SizedBox(height: pushed ? 40 : 112)),
     ];
+  }
+
+  String _cityOf(Memory m) {
+    final idx = m.title.indexOf(' · ');
+    return idx >= 0 ? m.title.substring(0, idx) : m.title;
   }
 
   Widget _tripHeader(

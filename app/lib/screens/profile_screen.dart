@@ -8,8 +8,10 @@ import '../sync/sync_models.dart';
 import '../theme/colors.dart';
 import '../utils/backup_service.dart';
 import '../utils/image_store.dart';
+import '../widgets/badge_sheet.dart';
 import '../widgets/glass.dart';
 import '../widgets/export_passport.dart';
+import 'memory_screen.dart';
 
 /// 我的页：头像 / 昵称 / 个签（可编辑）+ 统计 + 设置。
 class ProfileScreen extends StatefulWidget {
@@ -31,8 +33,6 @@ class ProfileScreen extends StatefulWidget {
 }
 
 class _ProfileScreenState extends State<ProfileScreen> {
-  bool _reminder = true;
-  bool _autoCheckin = false;
   bool _syncing = false;
 
   @override
@@ -57,22 +57,6 @@ class _ProfileScreenState extends State<ProfileScreen> {
                 trailing: Text(s.coverColor.name, style: TextStyle(color: p.ink2)),
                 onTap: widget.onOpenCover,
               ),
-              _divider(p),
-              _switchRow(
-                context,
-                icon: Icons.notifications_outlined,
-                label: '旅行提醒',
-                value: _reminder,
-                onChanged: (v) => setState(() => _reminder = v),
-              ),
-              _divider(p),
-              _switchRow(
-                context,
-                icon: Icons.my_location,
-                label: '定位自动打卡',
-                value: _autoCheckin,
-                onChanged: (v) => setState(() => _autoCheckin = v),
-              ),
             ],
           ),
           const SizedBox(height: 20),
@@ -82,13 +66,20 @@ class _ProfileScreenState extends State<ProfileScreen> {
             context,
             [
               _row(context, icon: Icons.emoji_events_outlined, label: '成就徽章',
-                  onTap: () => showAppToast(context, '该功能将在正式版开放')),
+                  trailing: Text('${s.badgeCount} / ${s.badgeTotal}',
+                      style: TextStyle(color: p.ink2)),
+                  onTap: () => BadgeSheet.show(context, s)),
               _divider(p),
               _row(context, icon: Icons.photo_album_outlined, label: '我的明信片',
-                  onTap: () => showAppToast(context, '该功能将在正式版开放')),
-              _divider(p),
-              _row(context, icon: Icons.receipt_long_outlined, label: '票据与纪念',
-                  onTap: () => showAppToast(context, '该功能将在正式版开放')),
+                  onTap: () => Navigator.of(context).push(
+                        MaterialPageRoute<void>(
+                          builder: (_) => MemoryScreen(
+                            state: widget.state,
+                            pushed: true,
+                            onlyWithMedia: true,
+                          ),
+                        ),
+                      )),
             ],
           ),
           const SizedBox(height: 20),
@@ -100,6 +91,8 @@ class _ProfileScreenState extends State<ProfileScreen> {
               _syncRow(context),
               _divider(p),
               _serverUrlRow(context),
+              _divider(p),
+              _serverTokenRow(context),
             ],
           ),
           const SizedBox(height: 20),
@@ -129,9 +122,6 @@ class _ProfileScreenState extends State<ProfileScreen> {
           _card(
             context,
             [
-              _row(context, icon: Icons.visibility_outlined, label: '隐私与可见性',
-                  onTap: () => showAppToast(context, '该功能将在正式版开放')),
-              _divider(p),
               _row(context, icon: Icons.backup_outlined, label: '导出护照图片',
                   onTap: () => ExportSheet.show(context, widget.state)),
               _divider(p),
@@ -331,38 +321,9 @@ class _ProfileScreenState extends State<ProfileScreen> {
     );
   }
 
-  Widget _switchRow(
-    BuildContext context, {
-    required IconData icon,
-    required String label,
-    required bool value,
-    required ValueChanged<bool> onChanged,
-  }) {
-    final p = AppPalette.of(context);
-    return ConstrainedBox(
-      constraints: const BoxConstraints(minHeight: 48),
-      child: Padding(
-      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 6),
-      child: Row(
-        children: [
-          Icon(icon, color: p.amber),
-          const SizedBox(width: 16),
-          Expanded(child: Text(label)),
-          Switch(
-            value: value,
-            onChanged: onChanged,
-            activeThumbColor: p.amber,
-            activeTrackColor: p.amber.withValues(alpha: .4),
-          ),
-        ],
-      ),
-      ),
-    );
-  }
-
   Future<void> _exportBackup(BuildContext context) async {
     final path = await BackupService(widget.state).exportBackup();
-    if (!mounted) return;
+    if (!context.mounted) return;
     showAppToast(context, path == null ? '已取消导出' : '备份已导出');
   }
 
@@ -386,7 +347,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
     );
     if (ok != true || !mounted) return;
     final done = await BackupService(widget.state).importBackup();
-    if (!mounted) return;
+    if (!context.mounted) return;
     showAppToast(context, done ? '恢复完成' : '恢复失败或已取消');
   }
 
@@ -425,11 +386,17 @@ class _ProfileScreenState extends State<ProfileScreen> {
           context,
           r.hasChanges
               ? '同步完成：从云端拉回 ${r.pulledStamps} 枚印章 · ${r.pulledMemories} 张明信片'
+                  '${r.pulledDeleted > 0 ? ' · 云端删除 ${r.pulledDeleted} 项' : ''}'
               : '已是最新 · 共 ${r.stampCount} 枚印章 / ${r.memoryCount} 张明信片',
         );
       }
-    } catch (_) {
-      if (mounted) showAppToast(context, '同步失败，请稍后再试');
+    } catch (e) {
+      if (mounted) {
+        showAppToast(
+          context,
+          e.toString().contains('鉴权') ? '同步口令不正确，请检查后重试' : '同步失败，请稍后再试',
+        );
+      }
     } finally {
       if (mounted) setState(() => _syncing = false);
     }
@@ -451,6 +418,58 @@ class _ProfileScreenState extends State<ProfileScreen> {
     );
   }
 
+  Widget _serverTokenRow(BuildContext context) {
+    final p = AppPalette.of(context);
+    final hasToken = widget.state.serverToken.isNotEmpty;
+    return ListTile(
+      contentPadding: const EdgeInsets.symmetric(horizontal: 8),
+      leading: Icon(Icons.key_outlined, color: p.amber),
+      title: const Text('同步口令'),
+      subtitle: Text(
+        hasToken ? '已设置' : '未设置（服务器若开启鉴权则必需）',
+        style: TextStyle(color: p.ink2, fontSize: 12),
+      ),
+      trailing: Icon(Icons.edit_outlined, color: p.ink.withValues(alpha: .4)),
+      onTap: () => _editServerToken(context),
+    );
+  }
+
+  Future<void> _editServerToken(BuildContext context) async {
+    final controller = TextEditingController(text: widget.state.serverToken);
+    final result = await showDialog<String>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: const Text('设置同步口令'),
+        content: TextField(
+          controller: controller,
+          autofocus: true,
+          obscureText: true,
+          decoration: const InputDecoration(
+            hintText: '与服务器环境变量 SYNC_TOKEN 保持一致',
+          ),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(ctx).pop(),
+            child: const Text('取消'),
+          ),
+          TextButton(
+            onPressed: () => Navigator.of(ctx).pop(controller.text),
+            child: const Text('保存'),
+          ),
+        ],
+      ),
+    );
+    if (result == null) return;
+    await widget.state.setServerToken(result);
+    if (context.mounted) {
+      showAppToast(
+        context,
+        result.trim().isEmpty ? '已清除同步口令' : '已保存同步口令',
+      );
+    }
+  }
+
   Future<void> _editServerUrl(BuildContext context) async {
     final controller = TextEditingController(text: widget.state.serverUrl);
     final result = await showDialog<String>(
@@ -462,7 +481,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
           autofocus: true,
           keyboardType: TextInputType.url,
           decoration: const InputDecoration(
-            hintText: 'http://你的IP:端口，如 http://1.2.3.4:8080',
+            hintText: 'http://你的IP:端口，如 http://1.2.3.4:9095',
           ),
         ),
         actions: [

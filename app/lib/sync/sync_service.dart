@@ -22,6 +22,14 @@ class SyncService {
         merged.stamps.where((e) => !localStampIds.contains(e.id)).length;
     final pulledMemories =
         merged.memories.where((e) => !localMemoryIds.contains(e.id)).length;
+    final localIds = {...localStampIds, ...localMemoryIds};
+    final pulledDeleted = merged.deletedAt.entries
+        .where(
+          (e) =>
+              localIds.contains(e.key) &&
+              (local.deletedAt[e.key] ?? 0) < e.value,
+        )
+        .length;
 
     await backend.push(merged);
     await state.applySnapshot(merged);
@@ -32,6 +40,7 @@ class SyncService {
       memoryCount: merged.memories.length,
       pulledStamps: pulledStamps,
       pulledMemories: pulledMemories,
+      pulledDeleted: pulledDeleted,
     );
   }
 }

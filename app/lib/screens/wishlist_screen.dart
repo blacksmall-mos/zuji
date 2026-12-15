@@ -185,13 +185,6 @@ class WishlistScreen extends StatelessWidget {
         title: w.title,
         tag: visited ? '已去过' : w.tag,
         meta: w.desc,
-        actionLabel: visited ? null : '规划行程',
-        onAction: visited
-            ? null
-            : () {
-                Navigator.of(context).pop();
-                showAppToast(context, '行程规划将在正式版开放');
-              },
       ),
       onLongPress: () => _confirmDelete(
         context,
@@ -628,4 +621,3 @@ class _PromptSheetState extends State<_PromptSheet> {
     );
   }
 }
-

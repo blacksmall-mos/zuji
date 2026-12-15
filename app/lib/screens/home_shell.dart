@@ -51,7 +51,10 @@ class _HomeShellState extends State<HomeShell> {
     if (url.isEmpty) {
       throw Exception('未配置服务器地址');
     }
-    final backend = HttpSyncBackend(baseUrl: url);
+    final backend = HttpSyncBackend(
+      baseUrl: url,
+      token: _appState.serverToken,
+    );
     return SyncService(state: _appState, backend: backend).sync();
   }
 

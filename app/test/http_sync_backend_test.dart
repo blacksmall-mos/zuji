@@ -7,7 +7,7 @@ import 'package:zuji/sync/sync_models.dart';
 
 void main() {
   test('HttpSyncBackend 与本地服务端 push/pull 往返', () async {
-    const base = 'http://127.0.0.1:8080';
+    const base = 'http://127.0.0.1:9095';
 
     // 探活：本地服务端没起就跳过（避免无服务环境跑挂全量测试）。
     var up = false;

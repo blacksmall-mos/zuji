@@ -259,5 +259,96 @@ void main() {
       expect(r.coverColorId, 'navy');
       expect(r.coverUpdatedAtMs, 300);
     });
+
+    test('墓碑：合并后删除较旧的条目，较新写入保留', () {
+      final a = SyncSnapshot(
+        deviceId: 'a',
+        exportedAt: 0,
+        stamps: [
+          Stamp(
+            id: 's1',
+            updatedAtMs: 100,
+            city: '杭州',
+            year: 2026,
+            month: 1,
+            mark: StampMark.water,
+          ),
+          Stamp(
+            id: 's2',
+            updatedAtMs: 400,
+            city: '成都',
+            year: 2026,
+            month: 2,
+            mark: StampMark.city,
+          ),
+        ],
+        memories: const [],
+        coverColorId: 'navy',
+        coverImagePath: null,
+        coverUpdatedAtMs: 100,
+        deletedAt: const {'s1': 200, 's2': 300},
+      );
+      final b = SyncSnapshot(
+        deviceId: 'b',
+        exportedAt: 0,
+        stamps: const [],
+        memories: const [],
+        coverColorId: 'navy',
+        coverImagePath: null,
+        coverUpdatedAtMs: 100,
+      );
+      final m = SyncSnapshot.merge(a, b);
+      expect(m.stamps.map((s) => s.id), ['s2']);
+      expect(m.deletedAt['s1'], 200);
+    });
+
+    test('墓碑：较旧的删除不压过较新的编辑', () {
+      final a = SyncSnapshot(
+        deviceId: 'a',
+        exportedAt: 0,
+        stamps: [
+          Stamp(
+            id: 's1',
+            updatedAtMs: 500,
+            city: '杭州（新）',
+            year: 2026,
+            month: 1,
+            mark: StampMark.water,
+          ),
+        ],
+        memories: const [],
+        coverColorId: 'navy',
+        coverImagePath: null,
+        coverUpdatedAtMs: 100,
+        deletedAt: const {'s1': 300},
+      );
+      final b = SyncSnapshot(
+        deviceId: 'b',
+        exportedAt: 0,
+        stamps: const [],
+        memories: const [],
+        coverColorId: 'navy',
+        coverImagePath: null,
+        coverUpdatedAtMs: 100,
+      );
+      final m = SyncSnapshot.merge(a, b);
+      expect(m.stamps.length, 1);
+      expect(m.stamps.first.city, '杭州（新）');
+    });
+
+    test('墓碑：toJson/fromJson 往返保留 deleted', () {
+      final s = SyncSnapshot(
+        deviceId: 'd',
+        exportedAt: 1,
+        stamps: const [],
+        memories: const [],
+        coverColorId: 'navy',
+        coverImagePath: null,
+        coverUpdatedAtMs: 0,
+        deletedAt: const {'x': 123},
+      );
+      final r = SyncSnapshot.fromJson(s.toJson());
+      expect(r.deletedAt['x'], 123);
+    });
   });
 }

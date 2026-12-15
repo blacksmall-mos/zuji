@@ -34,6 +34,8 @@ class AppState extends ChangeNotifier {
   static const _kSignature = 'zuji.signature';
   static const _kAvatar = 'zuji.avatar';
   static const _kServerUrl = 'zuji.serverUrl';
+  static const _kServerToken = 'zuji.serverToken';
+  static const _kDeleted = 'zuji.deleted';
 
   late CoverColor _coverColor;
   late List<Stamp> _stamps;
@@ -44,10 +46,14 @@ class AppState extends ChangeNotifier {
   String _signature = '';
   String? _avatarPath;
   String _serverUrl = '';
+  String _serverToken = '';
   String? _coverImagePath;
   int _coverUpdatedAtMs = 0;
   int? _lastSyncAtMs;
   String _deviceId = '';
+
+  /// 墓碑表：被删除条目的 id → 删除时间（epoch 毫秒），防止同步后复活。
+  final Map<String, int> _deleted = <String, int>{};
 
   CoverColor get coverColor => _coverColor;
   List<Stamp> get stamps => List.unmodifiable(_stamps);
@@ -64,8 +70,14 @@ class AppState extends ChangeNotifier {
   /// 自定义头像路径（无则用默认「足」字头像）。
   String? get avatarPath => _avatarPath;
 
-  /// 云同步服务器地址（如 http://1.2.3.4:8080，空则未配置）。
+  /// 云同步服务器地址（如 http://1.2.3.4:9095，空则未配置）。
   String get serverUrl => _serverUrl;
+
+  /// 云同步口令（服务端配置了 SYNC_TOKEN 时用于鉴权）。
+  String get serverToken => _serverToken;
+
+  /// 已删除条目的墓碑（同步用）。
+  Map<String, int> get deletedAt => Map.unmodifiable(_deleted);
 
   /// 已打卡的城市集合（心愿单「去过」标记用）。
   Set<String> get visitedCities => _stamps.map((s) => s.city).toSet();
@@ -97,7 +109,43 @@ class AppState extends ChangeNotifier {
   /// 「沿海线」主题徽章是否已点亮（集满 coastalAt 城）。
   bool get coastal => cityCount >= Seed.coastalAt;
 
-  int get badgeCount => Seed.baseBadges + (coastal ? 1 : 0);
+  /// 某枚徽章当前进度（把当前数据换算成 0..target 的进度值）。
+  int badgeProgress(TravelBadge b) {
+    switch (b.id) {
+      case 'first':
+        return cityCount.clamp(0, 1).toInt();
+      case 'coastal':
+        return cityCount.clamp(0, b.target).toInt();
+      case 'six_provinces':
+        return provinceCount.clamp(0, b.target).toInt();
+      case 'four_marks':
+        return const [StampMark.mountain, StampMark.water, StampMark.city, StampMark.sea]
+            .where((m) => _stamps.any((s) => s.mark == m))
+            .length;
+      case 'foodie':
+        return _stamps.any((s) => s.mark == StampMark.food) ? 1 : 0;
+      case 'year_traveler':
+        final year = DateTime.now().year;
+        return _stamps
+                .where((s) => s.year == year)
+                .map((s) => s.city)
+                .toSet()
+                .length
+            .clamp(0, b.target)
+            .toInt();
+    }
+    return 0;
+  }
+
+  bool badgeUnlocked(TravelBadge b) => badgeProgress(b) >= b.target;
+
+  /// 已点亮的徽章列表。
+  List<TravelBadge> get unlockedBadges =>
+      Seed.badges.where(badgeUnlocked).toList();
+
+  int get badgeCount => unlockedBadges.length;
+
+  int get badgeTotal => Seed.badges.length;
 
   int get coastalLeft => (Seed.coastalAt - cityCount).clamp(0, Seed.coastalAt);
 
@@ -196,6 +244,21 @@ class AppState extends ChangeNotifier {
       _signature = sp.getString(_kSignature) ?? '';
       _avatarPath = sp.getString(_kAvatar);
       _serverUrl = sp.getString(_kServerUrl) ?? '';
+      _serverToken = sp.getString(_kServerToken) ?? '';
+
+      final deletedRaw = sp.getString(_kDeleted);
+      if (deletedRaw != null) {
+        final map = jsonDecode(deletedRaw);
+        if (map is Map) {
+          _deleted
+            ..clear()
+            ..addAll(
+              map.map(
+                (k, v) => MapEntry(k.toString(), (v as num?)?.toInt() ?? 0),
+              ),
+            );
+        }
+      }
 
       final coverId = sp.getString(_kCoverColor);
       if (coverId != null) {
@@ -346,6 +409,16 @@ class AppState extends ChangeNotifier {
     final idx = _stamps.indexWhere((s) => s.id == id);
     if (idx < 0) return;
     final checkinId = _stamps[idx].checkinId;
+    final removedIds = <String>{id};
+    if (checkinId.isNotEmpty) {
+      removedIds.addAll(
+        _memories.where((m) => m.checkinId == checkinId).map((m) => m.id),
+      );
+    }
+    final now = DateTime.now().millisecondsSinceEpoch;
+    for (final rid in removedIds) {
+      _deleted[rid] = now;
+    }
     _stamps = _stamps.where((s) => s.id != id).toList();
     if (checkinId.isNotEmpty) {
       _memories = _memories.where((m) => m.checkinId != checkinId).toList();
@@ -361,6 +434,7 @@ class AppState extends ChangeNotifier {
         _kMemories,
         jsonEncode(_memories.map((e) => e.toJson()).toList()),
       ),
+      sp.setString(_kDeleted, jsonEncode(_deleted)),
     ]);
   }
 
@@ -394,6 +468,16 @@ class AppState extends ChangeNotifier {
     final idx = _memories.indexWhere((m) => m.id == id);
     if (idx < 0) return;
     final checkinId = _memories[idx].checkinId;
+    final removedIds = <String>{id};
+    if (checkinId.isNotEmpty) {
+      removedIds.addAll(
+        _stamps.where((s) => s.checkinId == checkinId).map((s) => s.id),
+      );
+    }
+    final now = DateTime.now().millisecondsSinceEpoch;
+    for (final rid in removedIds) {
+      _deleted[rid] = now;
+    }
     _memories = _memories.where((m) => m.id != id).toList();
     if (checkinId.isNotEmpty) {
       _stamps = _stamps.where((s) => s.checkinId != checkinId).toList();
@@ -409,6 +493,7 @@ class AppState extends ChangeNotifier {
         _kStamps,
         jsonEncode(_stamps.map((e) => e.toJson()).toList()),
       ),
+      sp.setString(_kDeleted, jsonEncode(_deleted)),
     ]);
   }
 
@@ -437,6 +522,7 @@ class AppState extends ChangeNotifier {
         coverColorId: _coverColor.id,
         coverImagePath: _coverImagePath,
         coverUpdatedAtMs: _coverUpdatedAtMs,
+        deletedAt: Map.of(_deleted),
       );
 
   /// 用合并后的快照覆盖本地状态并持久化。
@@ -449,6 +535,9 @@ class AppState extends ChangeNotifier {
     );
     _coverImagePath = s.coverImagePath;
     _coverUpdatedAtMs = s.coverUpdatedAtMs;
+    _deleted
+      ..clear()
+      ..addAll(s.deletedAt);
     notifyListeners();
     final sp = await SharedPreferences.getInstance();
     await Future.wait([
@@ -466,6 +555,7 @@ class AppState extends ChangeNotifier {
       else
         sp.setString(_kCoverImage, _coverImagePath!),
       sp.setInt(_kCoverUpdatedAt, _coverUpdatedAtMs),
+      sp.setString(_kDeleted, jsonEncode(_deleted)),
     ]);
   }
 
@@ -488,6 +578,7 @@ class AppState extends ChangeNotifier {
         'avatarPath': _avatarPath,
         'wishlist': _wishlist.map((e) => e.toJson()).toList(),
         'collections': _collections.map((e) => e.toJson()).toList(),
+        'deleted': _deleted,
       };
 
   /// 整本恢复：用备份覆盖全部状态并持久化（媒体路径应已由备份服务改写到本机）。
@@ -517,6 +608,13 @@ class AppState extends ChangeNotifier {
         .whereType<Map>()
         .map((e) => ThemeCollection.fromJson(Map<String, dynamic>.from(e)))
         .toList();
+    final deletedRaw = b['deleted'];
+    _deleted.clear();
+    if (deletedRaw is Map) {
+      deletedRaw.forEach((k, v) {
+        _deleted[k.toString()] = (v as num?)?.toInt() ?? 0;
+      });
+    }
     notifyListeners();
     final sp = await SharedPreferences.getInstance();
     await Future.wait([
@@ -531,6 +629,7 @@ class AppState extends ChangeNotifier {
           _kWishlist, jsonEncode(_wishlist.map((e) => e.toJson()).toList())),
       sp.setString(_kCollections,
           jsonEncode(_collections.map((e) => e.toJson()).toList())),
+      sp.setString(_kDeleted, jsonEncode(_deleted)),
     ]);
     if (_coverImagePath == null) {
       await sp.remove(_kCoverImage);
@@ -690,6 +789,18 @@ class AppState extends ChangeNotifier {
       await sp.remove(_kServerUrl);
     } else {
       await sp.setString(_kServerUrl, _serverUrl);
+    }
+  }
+
+  /// 更新云同步口令（空则清除）。
+  Future<void> setServerToken(String token) async {
+    _serverToken = token.trim();
+    notifyListeners();
+    final sp = await SharedPreferences.getInstance();
+    if (_serverToken.isEmpty) {
+      await sp.remove(_kServerToken);
+    } else {
+      await sp.setString(_kServerToken, _serverToken);
     }
   }
 

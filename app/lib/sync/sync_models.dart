@@ -13,6 +13,7 @@ class SyncSnapshot {
     required this.coverColorId,
     required this.coverImagePath,
     required this.coverUpdatedAtMs,
+    this.deletedAt = const {},
   });
 
   /// 最后写入该快照的设备 ID。
@@ -28,6 +29,10 @@ class SyncSnapshot {
   final String coverColorId;
   final String? coverImagePath;
   final int coverUpdatedAtMs;
+
+  /// 墓碑表：被删除条目的 id → 删除时间（epoch 毫秒）。
+  /// 合并时用它压过旧数据，避免「删掉的东西被另一台设备复活」。
+  final Map<String, int> deletedAt;
 
   /// 服务端还没有任何数据时的基线快照。
   factory SyncSnapshot.empty() => const SyncSnapshot(
@@ -48,6 +53,7 @@ class SyncSnapshot {
         'coverColorId': coverColorId,
         'coverImagePath': coverImagePath,
         'coverUpdatedAtMs': coverUpdatedAtMs,
+        'deleted': deletedAt,
       };
 
   factory SyncSnapshot.fromJson(Map<String, dynamic> j) => SyncSnapshot(
@@ -64,20 +70,70 @@ class SyncSnapshot {
         coverColorId: (j['coverColorId'] as String?) ?? '',
         coverImagePath: j['coverImagePath'] as String?,
         coverUpdatedAtMs: (j['coverUpdatedAtMs'] as num?)?.toInt() ?? 0,
+        deletedAt: _parseDeleted(j['deleted']),
       );
 
-  /// last-write-wins 合并：同 id 取 updatedAtMs 更大的，封面同理。
+  static Map<String, int> _parseDeleted(Object? raw) {
+    if (raw is! Map) return const {};
+    final out = <String, int>{};
+    raw.forEach((k, v) {
+      final ts = (v as num?)?.toInt() ?? 0;
+      if (ts > 0) out[k.toString()] = ts;
+    });
+    return out;
+  }
+
+  /// last-write-wins 合并：同 id 取 updatedAtMs 更大的，封面同理；
+  /// 墓碑时间 >= 条目修改时间时删除该条目（删除也遵循 LWW）。
   static SyncSnapshot merge(SyncSnapshot a, SyncSnapshot b) {
     final coverOwner = a.coverUpdatedAtMs >= b.coverUpdatedAtMs ? a : b;
+    final deleted = _mergeDeleted(a.deletedAt, b.deletedAt);
     return SyncSnapshot(
       deviceId: a.deviceId,
       exportedAt: DateTime.now().millisecondsSinceEpoch,
-      stamps: _mergeStamps(a.stamps, b.stamps),
-      memories: _mergeMemories(a.memories, b.memories),
+      stamps: _purgeStamps(_mergeStamps(a.stamps, b.stamps), deleted),
+      memories: _purgeMemories(_mergeMemories(a.memories, b.memories), deleted),
       coverColorId: coverOwner.coverColorId,
       coverImagePath: coverOwner.coverImagePath,
       coverUpdatedAtMs: coverOwner.coverUpdatedAtMs,
+      deletedAt: deleted,
     );
+  }
+
+  static Map<String, int> _mergeDeleted(
+    Map<String, int> a,
+    Map<String, int> b,
+  ) {
+    final out = <String, int>{...a};
+    b.forEach((id, ts) {
+      final cur = out[id];
+      if (cur == null || ts > cur) out[id] = ts;
+    });
+    return out;
+  }
+
+  static List<Stamp> _purgeStamps(
+    List<Stamp> items,
+    Map<String, int> deleted,
+  ) {
+    return items
+        .where((s) {
+          final ts = deleted[s.id];
+          return ts == null || s.updatedAtMs > ts;
+        })
+        .toList();
+  }
+
+  static List<Memory> _purgeMemories(
+    List<Memory> items,
+    Map<String, int> deleted,
+  ) {
+    return items
+        .where((m) {
+          final ts = deleted[m.id];
+          return ts == null || m.updatedAtMs > ts;
+        })
+        .toList();
   }
 
   static List<Stamp> _mergeStamps(List<Stamp> a, List<Stamp> b) {
@@ -108,6 +164,7 @@ class SyncReport {
     required this.memoryCount,
     required this.pulledStamps,
     required this.pulledMemories,
+    this.pulledDeleted = 0,
   });
 
   final int stampCount;
@@ -117,5 +174,9 @@ class SyncReport {
   final int pulledStamps;
   final int pulledMemories;
 
-  bool get hasChanges => pulledStamps > 0 || pulledMemories > 0;
+  /// 本次根据云端墓碑被删除的本地条目数。
+  final int pulledDeleted;
+
+  bool get hasChanges =>
+      pulledStamps > 0 || pulledMemories > 0 || pulledDeleted > 0;
 }

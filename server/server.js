@@ -6,11 +6,23 @@ const fs = require('fs');
 const path = require('path');
 
 const app = express();
-const PORT = process.env.PORT || 8080;
+const PORT = process.env.PORT || 9095;
+const SYNC_TOKEN = (process.env.SYNC_TOKEN || '').trim();
 const DATA_DIR = path.join(__dirname, 'data');
 const SNAPSHOT_FILE = path.join(DATA_DIR, 'snapshot.json');
 
 app.use(express.json({ limit: '16mb' }));
+
+// 简单共享口令鉴权：服务端设置了 SYNC_TOKEN 时，
+// /sync 接口要求请求头 x-sync-token 与之一致；/health 保持开放用于探活。
+function requireToken(req, res, next) {
+  if (!SYNC_TOKEN) return next();
+  const provided = (req.get('x-sync-token') || '').trim();
+  if (provided !== SYNC_TOKEN) {
+    return res.status(401).json({ error: 'unauthorized' });
+  }
+  next();
+}
 
 // 健康检查
 app.get('/health', (req, res) => {
@@ -18,7 +30,7 @@ app.get('/health', (req, res) => {
 });
 
 // 拉取快照：还没有数据时返回 null
-app.get('/sync', (req, res) => {
+app.get('/sync', requireToken, (req, res) => {
   try {
     if (!fs.existsSync(SNAPSHOT_FILE)) return res.json(null);
     res.json(JSON.parse(fs.readFileSync(SNAPSHOT_FILE, 'utf8')));
@@ -28,7 +40,7 @@ app.get('/sync', (req, res) => {
 });
 
 // 上传快照：原子写入（先写 tmp 再 rename，避免写一半）
-app.post('/sync', (req, res) => {
+app.post('/sync', requireToken, (req, res) => {
   try {
     const body = req.body;
     if (!body || typeof body !== 'object' || Array.isArray(body)) {
@@ -46,4 +58,7 @@ app.post('/sync', (req, res) => {
 
 app.listen(PORT, '0.0.0.0', () => {
   console.log(`zuji sync server listening on 0.0.0.0:${PORT}`);
+  if (!SYNC_TOKEN) {
+    console.warn('警告：未设置 SYNC_TOKEN，/sync 接口当前无鉴权，建议设置后重启。');
+  }
 });

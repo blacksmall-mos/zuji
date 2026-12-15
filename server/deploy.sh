@@ -4,7 +4,7 @@
 set -e
 
 APP_DIR=/opt/zuji-server
-PORT=${PORT:-8080}
+PORT=${PORT:-9095}
 SCRIPT_DIR="$(cd "$(dirname "$0")" && pwd)"
 SUDO=""
 [ "$(id -u)" -ne 0 ] && SUDO="sudo"

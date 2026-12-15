@@ -424,3 +424,22 @@ class CoverColor {
   final Color mid;
   final Color lo;
 }
+
+/// 成就徽章定义（解锁条件由 [AppState] 根据当前数据计算）。
+class TravelBadge {
+  const TravelBadge({
+    required this.id,
+    required this.title,
+    required this.desc,
+    required this.icon,
+    required this.target,
+  });
+
+  final String id;
+  final String title;
+  final String desc;
+  final IconData icon;
+
+  /// 解锁所需进度（进度 >= target 即点亮）。
+  final int target;
+}

@@ -34,8 +34,53 @@ abstract final class Seed {
   /// 集章目标与里程碑。
   static const goalCities = 18; // 集满 18 城
   static const coastalAt = 9; // 集满 9 城解锁「沿海线」
-  static const baseBadges = 3; // 初行者 / 海风 / 六省灯
   static const coastalTitle = '沿海线';
+
+  /// 成就徽章（解锁逻辑见 AppState.badgeProgress）。
+  static const badges = <TravelBadge>[
+    TravelBadge(
+      id: 'first',
+      title: '初行者',
+      desc: '盖下第一枚旅行印章。',
+      icon: Icons.flag_outlined,
+      target: 1,
+    ),
+    TravelBadge(
+      id: 'coastal',
+      title: '沿海线',
+      desc: '集满 9 座城，串起一条海岸线。',
+      icon: Icons.waves,
+      target: 9,
+    ),
+    TravelBadge(
+      id: 'six_provinces',
+      title: '六省灯',
+      desc: '点亮 6 个省份的灯。',
+      icon: Icons.lightbulb_outline,
+      target: 6,
+    ),
+    TravelBadge(
+      id: 'four_marks',
+      title: '山水城海',
+      desc: '集齐山 / 水 / 城 / 海四种基础章形。',
+      icon: Icons.auto_awesome_outlined,
+      target: 4,
+    ),
+    TravelBadge(
+      id: 'foodie',
+      title: '烟火食客',
+      desc: '用「美食」章打卡一次。',
+      icon: Icons.restaurant,
+      target: 1,
+    ),
+    TravelBadge(
+      id: 'year_traveler',
+      title: '年度旅行家',
+      desc: '今年打卡 5 座不同的城市。',
+      icon: Icons.flight_takeoff,
+      target: 5,
+    ),
+  ];
 
   /// 护照内页信息。
   static const holderName = '旅行者';
