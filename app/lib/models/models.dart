@@ -75,6 +75,40 @@ class Stamp {
   /// 自定义印泥色（ARGB；null 则用章形默认色）。
   final int? customColor;
 
+  Stamp copyWith({
+    int? updatedAtMs,
+    String? city,
+    int? year,
+    int? month,
+    int? day,
+    StampMark? mark,
+    double? rot,
+    String? note,
+    double? lat,
+    double? lng,
+    String? trip,
+    String? checkinId,
+    String? customMarkPath,
+    int? customColor,
+  }) =>
+      Stamp(
+        id: id,
+        updatedAtMs: updatedAtMs ?? this.updatedAtMs,
+        city: city ?? this.city,
+        year: year ?? this.year,
+        month: month ?? this.month,
+        day: day ?? this.day,
+        mark: mark ?? this.mark,
+        rot: rot ?? this.rot,
+        note: note ?? this.note,
+        lat: lat ?? this.lat,
+        lng: lng ?? this.lng,
+        trip: trip ?? this.trip,
+        checkinId: checkinId ?? this.checkinId,
+        customMarkPath: customMarkPath ?? this.customMarkPath,
+        customColor: customColor ?? this.customColor,
+      );
+
   Map<String, dynamic> toJson() => {
         'id': id,
         'updatedAtMs': updatedAtMs,
@@ -202,6 +236,30 @@ class Memory {
 
   /// 同一次打卡生成的印章 ID（改正/删除时联动）。
   final String checkinId;
+
+  Memory copyWith({
+    int? updatedAtMs,
+    String? title,
+    String? tag,
+    String? meta,
+    String? note,
+    MemoryIcon? icon,
+    List<MediaItem>? media,
+    String? trip,
+    String? checkinId,
+  }) =>
+      Memory(
+        id: id,
+        updatedAtMs: updatedAtMs ?? this.updatedAtMs,
+        title: title ?? this.title,
+        tag: tag ?? this.tag,
+        meta: meta ?? this.meta,
+        note: note ?? this.note,
+        icon: icon ?? this.icon,
+        media: media ?? this.media,
+        trip: trip ?? this.trip,
+        checkinId: checkinId ?? this.checkinId,
+      );
 
   /// 仅图片路径（兼容旧调用）。
   List<String> get photoPaths =>

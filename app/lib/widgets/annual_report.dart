@@ -115,17 +115,14 @@ class _AnnualReportSheetState extends State<_AnnualReportSheet> {
     final p = AppPalette.light;
     final all = widget.state.stamps.where((s) => s.year == widget.year).toList();
     final cities = all.map((s) => s.city).toSet();
-    final provinces = all
-        .map((s) => Seed.provinceOf[s.city])
-        .whereType<String>()
-        .toSet();
+    final provinces = all.map((s) => Seed.provinceFor(s.city)).toSet();
     final trips = all
         .map((s) => s.trip.trim().isEmpty ? s.city : s.trip.trim())
         .toSet();
     final streak = AppState.longestStreak(all);
-    final qrText =
+    final qrText = limitQrText(
         '足迹·云游集章册 ${widget.year} 年度足迹报告：${cities.length} 城 / '
-        '${provinces.length} 省 / ${all.length} 枚章 / 连续 $streak 天';
+        '${provinces.length} 省 / ${all.length} 枚章 / 连续 $streak 天');
     return Container(
       width: 340,
       padding: const EdgeInsets.fromLTRB(22, 24, 22, 20),
@@ -211,7 +208,7 @@ class _AnnualReportSheetState extends State<_AnnualReportSheet> {
                     ),
                     const SizedBox(height: 4),
                     Text(
-                      '扫码查看这一年的足迹摘要',
+                      '扫码阅读这一年的文字摘要',
                       style: TextStyle(color: p.ink3, fontSize: 10),
                     ),
                   ],
@@ -226,8 +223,11 @@ class _AnnualReportSheetState extends State<_AnnualReportSheet> {
                 child: QrImageView(
                   data: qrText,
                   version: QrVersions.auto,
-                  size: 66,
+                  size: 72,
                   backgroundColor: Colors.white,
+                  errorStateBuilder: (context, err) => const Center(
+                    child: Icon(Icons.qr_code_2, size: 32),
+                  ),
                   eyeStyle: const QrEyeStyle(
                     eyeShape: QrEyeShape.square,
                     color: Colors.black87,

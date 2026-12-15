@@ -35,6 +35,7 @@ class AppState extends ChangeNotifier {
   static const _kName = 'zuji.name';
   static const _kSignature = 'zuji.signature';
   static const _kAvatar = 'zuji.avatar';
+  static const _kProfileUpdatedAt = 'zuji.profileUpdatedAt';
   static const _kServerUrl = 'zuji.serverUrl';
   static const _kServerToken = 'zuji.serverToken';
   static const _kDeleted = 'zuji.deleted';
@@ -49,6 +50,7 @@ class AppState extends ChangeNotifier {
   String _name = '旅行者';
   String _signature = '';
   String? _avatarPath;
+  int _profileUpdatedAtMs = 0;
   String _serverUrl = '';
   String _serverToken = '';
   String? _coverImagePath;
@@ -74,6 +76,9 @@ class AppState extends ChangeNotifier {
 
   /// 自定义头像路径（无则用默认「足」字头像）。
   String? get avatarPath => _avatarPath;
+
+  /// 个人资料最后修改时间（云同步 LWW 用）。
+  int get profileUpdatedAtMs => _profileUpdatedAtMs;
 
   /// 云同步服务器地址（如 http://1.2.3.4:9095，空则未配置）。
   String get serverUrl => _serverUrl;
@@ -103,8 +108,8 @@ class AppState extends ChangeNotifier {
   List<String> get provinces {
     final seen = <String>[];
     for (final s in _stamps.reversed) {
-      final name = Seed.provinceOf[s.city];
-      if (name != null && !seen.contains(name)) seen.add(name);
+      final name = Seed.provinceFor(s.city);
+      if (!seen.contains(name)) seen.add(name);
     }
     return seen;
   }
@@ -295,6 +300,7 @@ class AppState extends ChangeNotifier {
       _name = sp.getString(_kName) ?? '旅行者';
       _signature = sp.getString(_kSignature) ?? '';
       _avatarPath = sp.getString(_kAvatar);
+      _profileUpdatedAtMs = sp.getInt(_kProfileUpdatedAt) ?? 0;
       _serverUrl = sp.getString(_kServerUrl) ?? '';
       _serverToken = sp.getString(_kServerToken) ?? '';
 
@@ -323,6 +329,7 @@ class AppState extends ChangeNotifier {
       _coverImagePath = sp.getString(_kCoverImage);
       _coverUpdatedAtMs = sp.getInt(_kCoverUpdatedAt) ?? 0;
       _lastSyncAtMs = sp.getInt(_kLastSyncAt);
+      await _migrateCheckinLinks();
     } catch (_) {
       // 数据损坏时回退到构造函数里的种子数据，不影响启动。
     }
@@ -427,35 +434,81 @@ class AppState extends ChangeNotifier {
     ]);
   }
 
+  /// 判断一组印章与明信片是否来自同一次打卡（优先 checkinId；
+  /// 旧数据无 checkinId 时按同城 + 同更新时间/年月兜底）。
+  bool _isLinked(Stamp s, Memory m) {
+    if (s.checkinId.isNotEmpty && m.checkinId.isNotEmpty) {
+      return s.checkinId == m.checkinId;
+    }
+    if (_cityOf(m).trim() != s.city.trim()) return false;
+    if (m.updatedAtMs == s.updatedAtMs) return true;
+    final match =
+        RegExp(r'(\d{4})\s*年\s*(\d{1,2})\s*月').firstMatch(m.meta);
+    if (match == null) return false;
+    return int.tryParse(match.group(1)!) == s.year &&
+        int.tryParse(match.group(2)!) == s.month;
+  }
+
+  List<Memory> _linkedMemoriesFor(Stamp s) =>
+      _memories.where((m) => _isLinked(s, m)).toList();
+
+  List<Stamp> _linkedStampsFor(Memory m) =>
+      _stamps.where((s) => _isLinked(s, m)).toList();
+
+  /// 给旧数据补 checkinId：城市 + 时间/年月相同的章与明信片配成一对。
+  Future<void> _migrateCheckinLinks() async {
+    final memories = [..._memories];
+    var changed = false;
+    final now = DateTime.now().millisecondsSinceEpoch;
+    for (var i = 0; i < _stamps.length; i++) {
+      final s = _stamps[i];
+      if (s.checkinId.isNotEmpty) continue;
+      final idx = memories.indexWhere(
+        (m) => m.checkinId.isEmpty && _isLinked(s, m),
+      );
+      if (idx < 0) continue;
+      final cid = 'legacy-${s.id}';
+      _stamps[i] = s.copyWith(checkinId: cid, updatedAtMs: now);
+      memories[idx] = memories[idx].copyWith(checkinId: cid, updatedAtMs: now);
+      changed = true;
+    }
+    if (!changed) return;
+    _memories = memories;
+    await _persistStamps();
+    await _persistMemories();
+  }
+
   /// 更新一枚印章（按 id 覆盖，改城市/备注/这一趟）。
   Future<void> updateStamp(Stamp updated) async {
     final now = DateTime.now().millisecondsSinceEpoch;
-    final tripName =
-        updated.trip.trim().isEmpty ? updated.city : updated.trip.trim();
+    final idx = _stamps.indexWhere((s) => s.id == updated.id);
+    if (idx < 0) return;
+    final old = _stamps[idx];
+    final city = updated.city.trim().isEmpty ? old.city : updated.city;
+    final tripName = updated.trip.trim().isEmpty ? city : updated.trip.trim();
+    final linked = _linkedMemoriesFor(old).map((m) => m.id).toSet();
     _stamps = [
       for (final s in _stamps)
         s.id == updated.id
-            ? Stamp(
-                id: s.id,
+            ? s.copyWith(
                 updatedAtMs: now,
-                city: updated.city,
-                year: s.year,
-                month: s.month,
-                day: s.day,
-                mark: s.mark,
-                rot: s.rot,
+                city: city,
                 note: updated.note,
-                lat: s.lat,
-                lng: s.lng,
                 trip: tripName,
-                checkinId: s.checkinId,
-                customMarkPath: s.customMarkPath,
-                customColor: s.customColor,
               )
             : s,
     ];
+    if (linked.isNotEmpty) {
+      _memories = [
+        for (final m in _memories)
+          linked.contains(m.id)
+              ? m.copyWith(updatedAtMs: now, trip: tripName)
+              : m,
+      ];
+    }
     notifyListeners();
     await _persistStamps();
+    if (linked.isNotEmpty) await _persistMemories();
     await cleanupOrphanMedia();
   }
 
@@ -463,21 +516,16 @@ class AppState extends ChangeNotifier {
   Future<void> deleteStamp(String id) async {
     final idx = _stamps.indexWhere((s) => s.id == id);
     if (idx < 0) return;
-    final checkinId = _stamps[idx].checkinId;
+    final stamp = _stamps[idx];
+    final linked = _linkedMemoriesFor(stamp).map((m) => m.id).toSet();
     final removedIds = <String>{id};
-    if (checkinId.isNotEmpty) {
-      removedIds.addAll(
-        _memories.where((m) => m.checkinId == checkinId).map((m) => m.id),
-      );
-    }
+    removedIds.addAll(linked);
     final now = DateTime.now().millisecondsSinceEpoch;
     for (final rid in removedIds) {
       _deleted[rid] = now;
     }
     _stamps = _stamps.where((s) => s.id != id).toList();
-    if (checkinId.isNotEmpty) {
-      _memories = _memories.where((m) => m.checkinId != checkinId).toList();
-    }
+    _memories = _memories.where((m) => !linked.contains(m.id)).toList();
     notifyListeners();
     final sp = await SharedPreferences.getInstance();
     await Future.wait([
@@ -497,26 +545,39 @@ class AppState extends ChangeNotifier {
   /// 更新一张明信片（按 id 覆盖，改标题/备注/媒体/这一趟）。
   Future<void> updateMemory(Memory updated) async {
     final now = DateTime.now().millisecondsSinceEpoch;
+    final idx = _memories.indexWhere((m) => m.id == updated.id);
+    if (idx < 0) return;
+    final old = _memories[idx];
+    final linked = _linkedStampsFor(old).toList();
+    final fallbackCity = (linked.isNotEmpty ? linked.first.city : _cityOf(old))
+        .trim();
+    final tripName = updated.trip.trim().isEmpty
+        ? fallbackCity
+        : updated.trip.trim();
     _memories = [
       for (final m in _memories)
         m.id == updated.id
-            ? Memory(
-                id: m.id,
+            ? m.copyWith(
                 updatedAtMs: now,
                 title: updated.title,
-                tag: m.tag,
-                meta: m.meta,
                 note: updated.note,
-                icon: m.icon,
                 media: updated.media,
-                trip:
-                    updated.trip.trim().isEmpty ? m.trip : updated.trip.trim(),
-                checkinId: m.checkinId,
+                trip: tripName,
               )
             : m,
     ];
+    if (linked.isNotEmpty) {
+      final linkedIds = linked.map((s) => s.id).toSet();
+      _stamps = [
+        for (final s in _stamps)
+          linkedIds.contains(s.id)
+              ? s.copyWith(updatedAtMs: now, trip: tripName)
+              : s,
+      ];
+    }
     notifyListeners();
     await _persistMemories();
+    if (linked.isNotEmpty) await _persistStamps();
     await cleanupOrphanMedia();
   }
 
@@ -524,21 +585,16 @@ class AppState extends ChangeNotifier {
   Future<void> deleteMemory(String id) async {
     final idx = _memories.indexWhere((m) => m.id == id);
     if (idx < 0) return;
-    final checkinId = _memories[idx].checkinId;
+    final memory = _memories[idx];
+    final linked = _linkedStampsFor(memory).map((s) => s.id).toSet();
     final removedIds = <String>{id};
-    if (checkinId.isNotEmpty) {
-      removedIds.addAll(
-        _stamps.where((s) => s.checkinId == checkinId).map((s) => s.id),
-      );
-    }
+    removedIds.addAll(linked);
     final now = DateTime.now().millisecondsSinceEpoch;
     for (final rid in removedIds) {
       _deleted[rid] = now;
     }
     _memories = _memories.where((m) => m.id != id).toList();
-    if (checkinId.isNotEmpty) {
-      _stamps = _stamps.where((s) => s.checkinId != checkinId).toList();
-    }
+    _stamps = _stamps.where((s) => !linked.contains(s.id)).toList();
     notifyListeners();
     final sp = await SharedPreferences.getInstance();
     await Future.wait([
@@ -581,6 +637,13 @@ class AppState extends ChangeNotifier {
         coverImagePath: _coverImagePath,
         coverUpdatedAtMs: _coverUpdatedAtMs,
         deletedAt: Map.of(_deleted),
+        wishlist: List.of(_wishlist),
+        collections: List.of(_collections),
+        receipts: List.of(_receipts),
+        profileName: _name,
+        profileSignature: _signature,
+        avatarPath: _avatarPath,
+        profileUpdatedAtMs: _profileUpdatedAtMs,
       );
 
   /// 用合并后的快照覆盖本地状态并持久化。
@@ -593,6 +656,13 @@ class AppState extends ChangeNotifier {
     );
     _coverImagePath = s.coverImagePath;
     _coverUpdatedAtMs = s.coverUpdatedAtMs;
+    _wishlist = List.of(s.wishlist);
+    _collections = List.of(s.collections);
+    _receipts = List.of(s.receipts);
+    _name = s.profileName;
+    _signature = s.profileSignature;
+    _avatarPath = s.avatarPath;
+    _profileUpdatedAtMs = s.profileUpdatedAtMs;
     _deleted
       ..clear()
       ..addAll(s.deletedAt);
@@ -614,7 +684,21 @@ class AppState extends ChangeNotifier {
         sp.setString(_kCoverImage, _coverImagePath!),
       sp.setInt(_kCoverUpdatedAt, _coverUpdatedAtMs),
       sp.setString(_kDeleted, jsonEncode(_deleted)),
+      sp.setString(
+          _kWishlist, jsonEncode(_wishlist.map((e) => e.toJson()).toList())),
+      sp.setString(_kCollections,
+          jsonEncode(_collections.map((e) => e.toJson()).toList())),
+      sp.setString(
+          _kReceipts, jsonEncode(_receipts.map((e) => e.toJson()).toList())),
+      sp.setString(_kName, _name),
+      sp.setString(_kSignature, _signature),
+      sp.setInt(_kProfileUpdatedAt, _profileUpdatedAtMs),
+      if (_avatarPath == null)
+        sp.remove(_kAvatar)
+      else
+        sp.setString(_kAvatar, _avatarPath!),
     ]);
+    await _migrateCheckinLinks();
   }
 
   /// 记录一次成功同步的时间戳。
@@ -659,6 +743,7 @@ class AppState extends ChangeNotifier {
     _name = (b['name'] as String?) ?? '旅行者';
     _signature = (b['signature'] as String?) ?? '';
     _avatarPath = b['avatarPath'] as String?;
+    _profileUpdatedAtMs = (b['profileUpdatedAtMs'] as num?)?.toInt() ?? 0;
     _wishlist = ((b['wishlist'] as List?) ?? const [])
         .whereType<Map>()
         .map((e) => WishItem.fromJson(Map<String, dynamic>.from(e)))
@@ -678,6 +763,7 @@ class AppState extends ChangeNotifier {
         _deleted[k.toString()] = (v as num?)?.toInt() ?? 0;
       });
     }
+    await _migrateCheckinLinks();
     notifyListeners();
     final sp = await SharedPreferences.getInstance();
     await Future.wait([
@@ -688,6 +774,7 @@ class AppState extends ChangeNotifier {
       sp.setString(_kCoverColor, _coverColor.id),
       sp.setString(_kName, _name),
       sp.setString(_kSignature, _signature),
+      sp.setInt(_kProfileUpdatedAt, _profileUpdatedAtMs),
       sp.setString(
           _kWishlist, jsonEncode(_wishlist.map((e) => e.toJson()).toList())),
       sp.setString(_kCollections,
@@ -856,8 +943,9 @@ class AppState extends ChangeNotifier {
   /// 删除一条心愿。
   Future<void> deleteWishItem(String id) async {
     _wishlist = _wishlist.where((e) => e.id != id).toList();
+    _deleted[id] = DateTime.now().millisecondsSinceEpoch;
     notifyListeners();
-    await _persistWishlist();
+    await Future.wait([_persistWishlist(), _persistDeleted()]);
   }
 
   /// 更新一条心愿（含本地行程规划）。
@@ -908,8 +996,9 @@ class AppState extends ChangeNotifier {
   /// 删除一张票据。
   Future<void> deleteReceipt(String id) async {
     _receipts = _receipts.where((r) => r.id != id).toList();
+    _deleted[id] = DateTime.now().millisecondsSinceEpoch;
     notifyListeners();
-    await _persistReceipts();
+    await Future.wait([_persistReceipts(), _persistDeleted()]);
     await cleanupOrphanMedia();
   }
 
@@ -932,8 +1021,9 @@ class AppState extends ChangeNotifier {
   /// 删除一个主题清单。
   Future<void> deleteCollection(String id) async {
     _collections = _collections.where((e) => e.id != id).toList();
+    _deleted[id] = DateTime.now().millisecondsSinceEpoch;
     notifyListeners();
-    await _persistCollections();
+    await Future.wait([_persistCollections(), _persistDeleted()]);
   }
 
   /// 更新昵称 + 个签。
@@ -943,24 +1033,26 @@ class AppState extends ChangeNotifier {
   }) async {
     _name = name.trim().isEmpty ? '旅行者' : name.trim();
     _signature = signature.trim();
+    _profileUpdatedAtMs = DateTime.now().millisecondsSinceEpoch;
     notifyListeners();
     final sp = await SharedPreferences.getInstance();
     await Future.wait([
       sp.setString(_kName, _name),
       sp.setString(_kSignature, _signature),
+      sp.setInt(_kProfileUpdatedAt, _profileUpdatedAtMs),
     ]);
   }
 
   /// 更新头像（传 null 恢复默认）。
   Future<void> setAvatar(String? path) async {
     _avatarPath = path;
+    _profileUpdatedAtMs = DateTime.now().millisecondsSinceEpoch;
     notifyListeners();
     final sp = await SharedPreferences.getInstance();
-    if (path == null) {
-      await sp.remove(_kAvatar);
-    } else {
-      await sp.setString(_kAvatar, path);
-    }
+    await Future.wait([
+      if (path == null) sp.remove(_kAvatar) else sp.setString(_kAvatar, path),
+      sp.setInt(_kProfileUpdatedAt, _profileUpdatedAtMs),
+    ]);
     await cleanupOrphanMedia();
   }
 
@@ -1010,5 +1102,10 @@ class AppState extends ChangeNotifier {
       _kReceipts,
       jsonEncode(_receipts.map((e) => e.toJson()).toList()),
     );
+  }
+
+  Future<void> _persistDeleted() async {
+    final sp = await SharedPreferences.getInstance();
+    await sp.setString(_kDeleted, jsonEncode(_deleted));
   }
 }

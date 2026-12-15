@@ -14,11 +14,11 @@ abstract final class Seed {
   ];
 
   static const stamps = <Stamp>[
-    Stamp(id: 'seed-stamp-1', updatedAtMs: 1776000000000, city: '杭州', year: 2026, month: 5, mark: StampMark.water, rot: -5, note: '雨后的苏堤没什么人，慢慢走了一下午。'),
+    Stamp(id: 'seed-stamp-1', updatedAtMs: 1776000000000, city: '杭州', year: 2026, month: 5, mark: StampMark.water, rot: -5, note: '雨后的苏堤没什么人，慢慢走了一下午。', checkinId: 'seed-checkin-1'),
     Stamp(id: 'seed-stamp-2', updatedAtMs: 1760000000000, city: '成都', year: 2025, month: 10, mark: StampMark.city, rot: 3, note: '雾还没散，火锅已经开了。'),
     Stamp(id: 'seed-stamp-3', updatedAtMs: 1748000000000, city: '北京', year: 2025, month: 6, mark: StampMark.city, rot: -2, note: '宫墙被晒得发暖，鸽子从广场飞过。'),
-    Stamp(id: 'seed-stamp-4', updatedAtMs: 1740000000000, city: '大理', year: 2025, month: 3, mark: StampMark.mountain, rot: 4, note: '骑着小电驴环洱海，风很大，天很蓝。'),
-    Stamp(id: 'seed-stamp-5', updatedAtMs: 1725000000000, city: '厦门', year: 2024, month: 9, mark: StampMark.sea, rot: -4, note: '海风里带着咸味，适合发呆。'),
+    Stamp(id: 'seed-stamp-4', updatedAtMs: 1740000000000, city: '大理', year: 2025, month: 3, mark: StampMark.mountain, rot: 4, note: '骑着小电驴环洱海，风很大，天很蓝。', checkinId: 'seed-checkin-2'),
+    Stamp(id: 'seed-stamp-5', updatedAtMs: 1725000000000, city: '厦门', year: 2024, month: 9, mark: StampMark.sea, rot: -4, note: '海风里带着咸味，适合发呆。', checkinId: 'seed-checkin-3'),
     Stamp(id: 'seed-stamp-6', updatedAtMs: 1713000000000, city: '西安', year: 2024, month: 4, mark: StampMark.city, rot: 2, note: '在城墙上骑了一圈，风是干的。'),
   ];
 
@@ -30,6 +30,14 @@ abstract final class Seed {
     '重庆': '重庆', '敦煌': '甘肃', '南京': '江苏', '婺源': '江西', '本溪': '辽宁', '喀纳斯': '新疆',
     '阿坝': '四川', '香山': '北京', '珠峰大本营': '西藏', '四川': '四川', '新疆': '新疆',
   };
+
+  /// 城市 → 省份；省份表里没有的城市回退为城市名本身，
+  /// 避免打卡陌生城市后「点亮省份」和主题徽章不增加。
+  static String provinceFor(String city) {
+    final c = city.trim();
+    if (c.isEmpty) return '未知';
+    return provinceOf[c] ?? c;
+  }
 
   /// 集章目标与里程碑。
   static const goalCities = 18; // 集满 18 城
@@ -123,6 +131,7 @@ abstract final class Seed {
       meta: '2026 年 5 月 · 示例回忆',
       note: '雨后的苏堤没什么人，慢慢走了一下午。',
       icon: MemoryIcon.postcard,
+      checkinId: 'seed-checkin-1',
     ),
     Memory(
       id: 'seed-memory-2', updatedAtMs: 1740000000000,
@@ -131,6 +140,7 @@ abstract final class Seed {
       meta: '2025 年 3 月 · 示例回忆',
       note: '骑着小电驴环洱海，风很大，天很蓝。',
       icon: MemoryIcon.mountain,
+      checkinId: 'seed-checkin-2',
     ),
     Memory(
       id: 'seed-memory-3', updatedAtMs: 1725000000000,
@@ -139,6 +149,7 @@ abstract final class Seed {
       meta: '2024 年 9 月 · 示例回忆',
       note: '海风里带着咸味，适合发呆。',
       icon: MemoryIcon.sea,
+      checkinId: 'seed-checkin-3',
     ),
   ];
 

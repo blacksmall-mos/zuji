@@ -8,6 +8,13 @@ import 'package:path_provider/path_provider.dart';
 
 const _exportChannel = MethodChannel('zuji/export');
 
+/// 限制二维码文本长度（按字符数，避免超长备注撑爆 QR 容量）。
+String limitQrText(String text, {int maxRunes = 180}) {
+  final runes = text.runes.toList();
+  if (runes.length <= maxRunes) return text;
+  return '${String.fromCharCodes(runes.take(maxRunes - 1))}…';
+}
+
 /// 把一个 [RepaintBoundary] 渲染成 PNG 并保存到相册（Pictures/足迹）。
 /// 成功返回 true；未找到边界或保存失败返回 false。
 Future<bool> saveBoundaryToGallery(

@@ -141,9 +141,9 @@ class _SharePostcardSheetState extends State<_SharePostcardSheet> {
     final p = AppPalette.light;
     final m = widget.memory;
     final grad = Seed.memoryGradients[m.icon]!;
-    final qrText =
+    final qrText = limitQrText(
         '足迹·云游集章册｜${m.title}｜${m.tag}｜${m.meta}'
-        '${m.note.isEmpty ? '' : '｜${m.note}'}';
+        '${m.note.isEmpty ? '' : '｜${m.note}'}');
     return Container(
       width: 330,
       decoration: BoxDecoration(
@@ -213,7 +213,7 @@ class _SharePostcardSheetState extends State<_SharePostcardSheet> {
                           ),
                           const SizedBox(height: 4),
                           Text(
-                            '云游集章册 · 扫码查看这张明信片',
+                            '云游集章册 · 扫码阅读文字摘要',
                             style: TextStyle(color: p.ink3, fontSize: 10),
                           ),
                         ],
@@ -228,8 +228,11 @@ class _SharePostcardSheetState extends State<_SharePostcardSheet> {
                       child: QrImageView(
                         data: qrText,
                         version: QrVersions.auto,
-                        size: 64,
+                        size: 72,
                         backgroundColor: Colors.white,
+                        errorStateBuilder: (context, err) => const Center(
+                          child: Icon(Icons.qr_code_2, size: 32),
+                        ),
                         eyeStyle: const QrEyeStyle(
                           eyeShape: QrEyeShape.square,
                           color: Colors.black87,

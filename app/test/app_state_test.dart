@@ -1,3 +1,5 @@
+import 'dart:convert';
+
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:zuji/models/models.dart';
@@ -185,6 +187,97 @@ void main() {
       );
       final r = CheckinDraft.fromJson(d.toJson());
       expect(r.customColor, 0xFF8E3428);
+    });
+  });
+
+  group('同步与数据一致性修复', () {
+    test('预置章与明信片配对：删任意一侧会联动删另一侧', () async {
+      final state = await freshState();
+      await state.deleteStamp('seed-stamp-1');
+      expect(state.memories.where((m) => m.id == 'seed-memory-1'), isEmpty);
+
+      final state2 = await freshState();
+      await state2.deleteMemory('seed-memory-2');
+      expect(state2.stamps.where((s) => s.id == 'seed-stamp-4'), isEmpty);
+    });
+
+    test('旧数据没有 checkinId 时自动迁移并联动删除', () async {
+      final stamp = Stamp(
+        id: 'old-s1',
+        updatedAtMs: 1000,
+        city: '苏州',
+        year: 2025,
+        month: 4,
+        mark: StampMark.water,
+      );
+      final memory = Memory(
+        id: 'old-m1',
+        updatedAtMs: 1000,
+        title: '苏州 · 平江路',
+        tag: '古镇',
+        meta: '2025 年 4 月 · 1 张照片',
+        note: '夜雨',
+        icon: MemoryIcon.postcard,
+      );
+      SharedPreferences.setMockInitialValues({
+        'zuji.stamps': jsonEncode([stamp.toJson()]),
+        'zuji.memories': jsonEncode([memory.toJson()]),
+      });
+      final state = AppState();
+      await state.restore();
+      expect(state.stamps.first.checkinId, isNotEmpty);
+      expect(state.stamps.first.checkinId, state.memories.first.checkinId);
+      await state.deleteStamp('old-s1');
+      expect(state.stamps, isEmpty);
+      expect(state.memories, isEmpty);
+    });
+
+    test('清空「这一趟」时章与明信片同步回退到城市名', () async {
+      final state = await freshState();
+      await state.addCheckin(
+        city: '大理',
+        mark: StampMark.mountain,
+        note: 'x',
+        trip: '云南之旅',
+      );
+      final m = state.memories.first;
+      await state.updateMemory(m.copyWith(trip: ''));
+      final s = state.stamps.first;
+      expect(s.trip, isNotEmpty);
+      expect(state.memories.first.trip, s.trip);
+
+      await state.updateStamp(s.copyWith(trip: ''));
+      expect(state.memories.first.trip, state.stamps.first.trip);
+    });
+
+    test('城市不在省份对照表也会点亮省份', () async {
+      final state = await freshState();
+      await state.addCheckin(
+        city: '大阪',
+        mark: StampMark.city,
+        note: '关西之旅',
+      );
+      expect(state.provinces, contains('大阪'));
+    });
+
+    test('同步快照包含心愿/票据/资料并可往返', () async {
+      final state = await freshState();
+      await state.updateProfile(name: '小黑', signature: '在路上');
+      await state.addReceipt(Receipt(
+        id: 'r1',
+        updatedAtMs: 1,
+        title: '高铁票',
+        category: ReceiptCategory.train,
+        date: '2026-12-01',
+      ));
+      final snap = state.toSnapshot();
+      final restored = await freshState();
+      await restored.applySnapshot(snap);
+      expect(restored.name, '小黑');
+      expect(restored.signature, '在路上');
+      expect(restored.profileUpdatedAtMs, state.profileUpdatedAtMs);
+      expect(restored.receipts.length, state.receipts.length);
+      expect(restored.wishlist.length, state.wishlist.length);
     });
   });
 }

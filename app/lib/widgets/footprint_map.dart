@@ -23,6 +23,8 @@ class FootprintMapSheet extends StatelessWidget {
   Widget build(BuildContext context) {
     final p = AppPalette.of(context);
     final visited = state.provinces.toSet();
+    final unmapped =
+        visited.where((name) => !_provinces.containsKey(name)).toList();
     return SafeArea(
       child: Container(
         margin: const EdgeInsets.all(12),
@@ -48,7 +50,7 @@ class FootprintMapSheet extends StatelessWidget {
                 Text('足迹地图', style: Theme.of(context).textTheme.titleLarge),
                 const Spacer(),
                 Text(
-                  '已点亮 ${visited.length} / ${_provinces.length} 省',
+                  '已点亮 ${visited.length} 省',
                   style: TextStyle(color: p.ink2, fontSize: 13),
                 ),
               ],
@@ -87,6 +89,13 @@ class FootprintMapSheet extends StatelessWidget {
             ),
             if (visited.isNotEmpty) ...[
               const SizedBox(height: 16),
+              if (unmapped.isNotEmpty) ...[
+                Text(
+                  '以下地区不在简化地图上：${unmapped.join('、')}',
+                  style: TextStyle(color: p.ink3, fontSize: 12),
+                ),
+                const SizedBox(height: 8),
+              ],
               Wrap(
                 spacing: 8,
                 runSpacing: 8,

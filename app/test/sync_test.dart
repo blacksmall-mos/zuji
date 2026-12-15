@@ -1,6 +1,7 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:zuji/models/models.dart';
 import 'package:zuji/sync/sync_models.dart';
+import 'package:zuji/utils/share_export.dart';
 
 void main() {
   group('Stamp 序列化', () {
@@ -350,5 +351,79 @@ void main() {
       final r = SyncSnapshot.fromJson(s.toJson());
       expect(r.deletedAt['x'], 123);
     });
+
+    test('心愿/票据/资料也参与 LWW 合并与墓碑删除', () {
+      final a = SyncSnapshot(
+        deviceId: 'a',
+        exportedAt: 0,
+        stamps: const [],
+        memories: const [],
+        coverColorId: 'navy',
+        coverImagePath: null,
+        coverUpdatedAtMs: 0,
+        wishlist: const [
+          WishItem(
+            id: 'w1',
+            title: '苏州 · 拙政园',
+            tag: '古镇',
+            desc: '旧',
+            updatedAtMs: 100,
+          ),
+          WishItem(
+            id: 'w2',
+            title: '敦煌 · 莫高窟',
+            tag: '人文',
+            desc: '要去',
+            updatedAtMs: 100,
+          ),
+        ],
+        receipts: const [
+          Receipt(
+            id: 'r1',
+            updatedAtMs: 100,
+            title: '旧票据',
+            category: ReceiptCategory.ticket,
+          ),
+        ],
+        profileName: 'A',
+        profileSignature: 'sig-a',
+        profileUpdatedAtMs: 100,
+        deletedAt: const {'w2': 200, 'r1': 200},
+      );
+      final b = SyncSnapshot(
+        deviceId: 'b',
+        exportedAt: 0,
+        stamps: const [],
+        memories: const [],
+        coverColorId: 'navy',
+        coverImagePath: null,
+        coverUpdatedAtMs: 0,
+        wishlist: const [
+          WishItem(
+            id: 'w1',
+            title: '苏州 · 拙政园',
+            tag: '古镇',
+            desc: '新',
+            updatedAtMs: 300,
+          ),
+        ],
+        profileName: 'B',
+        profileSignature: 'sig-b',
+        profileUpdatedAtMs: 300,
+      );
+      final m = SyncSnapshot.merge(a, b);
+      expect(m.wishlist.length, 1);
+      expect(m.wishlist.first.desc, '新');
+      expect(m.receipts, isEmpty);
+      expect(m.profileName, 'B');
+      expect(m.profileSignature, 'sig-b');
+      expect(m.profileUpdatedAtMs, 300);
+    });
+  });
+
+  test('limitQrText 限制超长备注', () {
+    final long = '很长的备注' * 100;
+    final limited = limitQrText(long);
+    expect(limited.runes.length, 180);
   });
 }

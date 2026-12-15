@@ -18,11 +18,32 @@ class SyncService {
     // 统计从服务端新拉到的数据（用于提示）。
     final localStampIds = local.stamps.map((e) => e.id).toSet();
     final localMemoryIds = local.memories.map((e) => e.id).toSet();
+    final localWishIds = local.wishlist.map((e) => e.id).toSet();
+    final localColIds = local.collections.map((e) => e.id).toSet();
+    final localReceiptIds = local.receipts.map((e) => e.id).toSet();
     final pulledStamps =
         merged.stamps.where((e) => !localStampIds.contains(e.id)).length;
     final pulledMemories =
         merged.memories.where((e) => !localMemoryIds.contains(e.id)).length;
-    final localIds = {...localStampIds, ...localMemoryIds};
+    final pulledWishlist =
+        merged.wishlist.where((e) => !localWishIds.contains(e.id)).length;
+    final pulledCollections =
+        merged.collections.where((e) => !localColIds.contains(e.id)).length;
+    final pulledReceipts =
+        merged.receipts.where((e) => !localReceiptIds.contains(e.id)).length;
+    final profilePulled =
+        merged.profileUpdatedAtMs > local.profileUpdatedAtMs ||
+            (merged.profileUpdatedAtMs == local.profileUpdatedAtMs &&
+                (merged.profileName != local.profileName ||
+                    merged.profileSignature != local.profileSignature ||
+                    merged.avatarPath != local.avatarPath));
+    final localIds = {
+      ...localStampIds,
+      ...localMemoryIds,
+      ...localWishIds,
+      ...localColIds,
+      ...localReceiptIds,
+    };
     final pulledDeleted = merged.deletedAt.entries
         .where(
           (e) =>
@@ -41,6 +62,10 @@ class SyncService {
       pulledStamps: pulledStamps,
       pulledMemories: pulledMemories,
       pulledDeleted: pulledDeleted,
+      pulledWishlist: pulledWishlist,
+      pulledCollections: pulledCollections,
+      pulledReceipts: pulledReceipts,
+      profilePulled: profilePulled,
     );
   }
 }
