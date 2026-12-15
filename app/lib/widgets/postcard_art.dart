@@ -20,7 +20,8 @@ class PostcardArt extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final p = AppPalette.of(context);
+    // 插画渐变始终是浅色系，深色模式下也用浅色主题的墨色，保证对比度。
+    final p = AppPalette.light;
     final place = memory.title.split('·').first.trim();
     return SizedBox(
       height: height,

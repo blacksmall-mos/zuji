@@ -640,7 +640,12 @@ class _MemoryScreenState extends State<MemoryScreen> {
           colors: grad,
         ),
       ),
-      child: Center(child: _memoryIcon(m.icon, p.ink.withValues(alpha: .45))),
+      child: Center(
+        child: _memoryIcon(
+          m.icon,
+          AppPalette.light.ink.withValues(alpha: .45),
+        ),
+      ),
     );
   }
 
